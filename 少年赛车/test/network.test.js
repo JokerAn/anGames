@@ -47,3 +47,50 @@ test('异常昵称不会制造无法清理的空房间',{timeout:6000},async()=>
     c.ws.close();const until=Date.now()+2000;while(app.rooms.size&&Date.now()<until)await new Promise(r=>setTimeout(r,10));assert.equal(app.rooms.size,0);
   }finally{c.ws.terminate();await app.close();}
 });
+
+test('联机等待双方画面就绪，超时和离开可回房重试',{timeout:12000},async()=>{
+  const app=createGameServer();
+  await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));
+  const url=`ws://127.0.0.1:${app.server.address().port}`,a=new Client(url),b=new Client(url),code='2027';
+  try{
+    await Promise.all([a.wait('welcome'),b.wait('welcome')]);
+    a.send({type:'join',room:code,waitForRaceReady:true});await a.wait('lobby');
+    b.send({type:'join',room:code,waitForRaceReady:true});await b.wait('lobby');
+    async function prepare(){
+      a.send({type:'ready',ready:true});b.send({type:'ready',ready:true});
+      await a.wait('lobby',msg=>msg.players.every(p=>p.ready));
+      a.send({type:'start'});
+      const [first,second]=await Promise.all([a.wait('race'),b.wait('race')]);
+      assert.equal(first.preparationId,second.preparationId);
+      return first.preparationId;
+    }
+    const expired=await prepare();
+    assert.equal((await a.wait('state')).state.time,-3.5,'waiting clients must not consume countdown time');
+    assert.ok(expired);
+    app.rooms.get(code).preparation.deadline=0;
+    await a.wait('notice',msg=>msg.message.includes('超时'));
+    await a.wait('lobby',msg=>msg.players.length===2&&msg.players.every(p=>!p.ready));
+    assert.equal(app.rooms.get(code).race,null);
+
+    const current=await prepare();
+    assert.notEqual(current,expired);
+    a.send({type:'race-ready',preparationId:current});
+    b.send({type:'race-ready',preparationId:expired});
+    await a.wait('state');
+    assert.equal(app.rooms.get(code).race.time,-3.5,'an acknowledgement for an earlier race cannot start this race');
+    b.send({type:'race-ready',preparationId:current});
+    const [startA,startB]=await Promise.all([a.wait('race-start'),b.wait('race-start')]);
+    assert.deepEqual(startA,startB);
+    assert.equal(startA.state.time,-3.5);
+    assert.equal(startA.preparationId,current);
+    await a.wait('state',msg=>msg.state.time>-3.5);
+
+    app.rooms.get(code).race.status='finished';
+    a.messages=a.messages.filter(msg=>msg.type!=='lobby');
+    a.send({type:'rematch'});await a.wait('lobby',msg=>msg.players.every(p=>!p.ready));
+    await prepare();
+    b.send({type:'leave'});
+    await a.wait('lobby',msg=>msg.players.length===1);
+    assert.equal(app.rooms.get(code).race,null);
+  }finally{a.ws.terminate();b.ws.terminate();await app.close();}
+});

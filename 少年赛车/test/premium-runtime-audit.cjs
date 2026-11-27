@@ -19,12 +19,61 @@ const rectHit=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bot
     return {context,page};
   }
   try{
+    {
+      const {context,page}=await open({width:1280,height:720});
+      await page.evaluate(async()=>{
+        const {PostPipeline}=await import('/src/postfx.js'),{RaceRenderer}=await import('/src/renderer.js');
+        const setRace=RaceRenderer.prototype.setRace;
+        RaceRenderer.prototype.setRace=function(...args){
+          setRace.apply(this,args);
+          const hasExtension=this.renderer.extensions.has.bind(this.renderer.extensions);
+          this.renderer.extensions.has=name=>name==='KHR_parallel_shader_compile'||hasExtension(name);
+        };
+        PostPipeline.prototype.compileScene=()=>new Promise(resolve=>{window.releaseCompile=resolve;});
+        Object.defineProperty(document,'hidden',{configurable:true,get:()=>!!window.hiddenForTest});
+        window.setHidden=value=>{window.hiddenForTest=value;document.dispatchEvent(new Event('visibilitychange'));};
+      });
+      await page.click('#start');
+      await page.waitForFunction(()=>typeof window.releaseCompile==='function');
+      await page.evaluate(async()=>{
+        setHidden(true);releaseCompile();
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      });
+      assert.equal(await page.evaluate(()=>__racerDebug.active),false,'a background tab must wait for a visible first frame');
+      assert.equal(await page.locator('#race-loading').isVisible(),true);
+      await page.evaluate(()=>setHidden(false));
+      await page.waitForFunction(()=>__racerDebug.active);
+      assert.equal(await page.locator('#countdown').textContent(),'4');
+
+      await page.click('#pause');await page.click('#quit');
+      await page.evaluate(async()=>{
+        const {PostPipeline}=await import('/src/postfx.js');
+        PostPipeline.prototype.compileScene=()=>{throw new Error('test shader precompile failure');};
+      });
+      await page.click('[data-track="canyon"]');await page.click('#start');
+      await page.waitForFunction(()=>__racerDebug.active&&__racerDebug.render.calls>0,null,{timeout:60000});
+      assert.equal(await page.locator('#countdown').textContent(),'4');
+      report.push({case:'foreground-first-frame-and-precompile-fallback'});
+      await context.close();
+    }
     // 1) Normal play: speed effect activates when the quality tier includes it,
     //    the read-only debug hooks stay evidence-only.
     {
       const {context,page}=await open({width:1280,height:720});
       assert.equal(await page.evaluate(()=>typeof window.__THREE_GAME_TEST_HOOKS__),'undefined','evidence hooks must not load in normal play');
-      await page.click('#start');
+      await page.evaluate(()=>{
+        document.getElementById('start').click();
+        document.getElementById('cancel-race-loading')?.click();
+      });
+      await page.locator('#garage').waitFor({state:'visible'});
+      const loading=await page.locator('#start').evaluate(button=>{
+        button.click();
+        return {visible:!!document.getElementById('race-loading')?.open,active:__racerDebug.active};
+      });
+      assert.deepEqual(loading,{visible:true,active:false},'the loading dialog must open before scene preparation');
+      await page.waitForFunction(()=>__racerDebug.active,null,{timeout:60000});
+      assert.equal(await page.locator('#race-loading').isVisible(),false);
+      assert.equal(await page.locator('#countdown').textContent(),'4');
       await page.waitForFunction(()=>__racerDebug.status==='racing',{timeout:60000});
       await page.keyboard.down('KeyW');
       await page.waitForFunction(()=>__racerDebug.racers.find(r=>r.id===__racerDebug.playerId).v>25,null,{timeout:40000});
@@ -39,13 +88,23 @@ const rectHit=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bot
     // 2) Rematch resource stability with the new scene kit.
     {
       const {context,page}=await open({width:1280,height:720});
+      await page.evaluate(async()=>{
+        const {RaceRenderer}=await import('/src/renderer.js'),buildTrack=RaceRenderer.prototype.buildTrack;
+        window.trackBuilds=0;
+        RaceRenderer.prototype.buildTrack=function(...args){window.trackBuilds++;return buildTrack.apply(this,args);};
+      });
       await page.click('#start');await page.waitForFunction(()=>__racerDebug.active,{timeout:60000});
       const before=await page.evaluate(()=>({geometries:__racerDebug.render.geometries,textures:__racerDebug.render.textures}));
       for(let i=0;i<3;i++){await page.click('#pause');await page.click('#quit');await page.click('#start');await page.waitForFunction(()=>__racerDebug.active,{timeout:60000});}
       const after=await page.evaluate(()=>({geometries:__racerDebug.render.geometries,textures:__racerDebug.render.textures}));
+      assert.equal(await page.evaluate(()=>window.trackBuilds),1,'same-track rematches should reuse the track scene');
       assert.ok(after.geometries<=before.geometries+2,JSON.stringify({before,after}));
-      assert.ok(after.textures<=before.textures+2,JSON.stringify({before,after}));
+      assert.ok(after.textures<=before.textures+1,JSON.stringify({before,after}));
       report.push({case:'three-rematches-stable',before,after});
+      await page.click('#pause');await page.click('#quit');
+      await page.selectOption('#rules','arcade');await page.click('#start');
+      await page.waitForFunction(()=>__racerDebug.active&&__racerDebug.rules==='arcade',null,{timeout:60000});
+      assert.equal(await page.evaluate(()=>window.trackBuilds),2,'changing the rules must rebuild track props');
       await context.close();
     }
     // 3) Target viewports: every HUD element inside the viewport, no overlaps,

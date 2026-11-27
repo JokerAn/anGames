@@ -325,6 +325,7 @@ export class RaceRenderer {
     this.renderer.domElement.addEventListener('webglcontextrestored',()=>{this.contextLost=false;this.environment=this.buildEnvironment();this.garage.environment=this.environment;this.post?.dispose();this.post=new PostPipeline(this.renderer,this.quality,THREE);this.resize();if(this.world&&this.track){this.world.environment=this.buildOutdoorEnvironment(this.track);this.sky=this.buildSky(this.track);}this.adaptive.reset();this.lastRender=0;this.applyQuality();this.cameraReady=false;document.dispatchEvent(new CustomEvent('graphics-restored'));});
   }
   releaseContextResources() {
+    this.raceShadersReady=false;
     // Dispose GPU handles while the old context is still lost. CPU geometry and
     // canvas images survive and Three.js can upload them again after restoration.
     const showParent=this.lightShow?.group.parent;this.lightShow?.group.removeFromParent();this.lightShow?.releaseGPU();
@@ -385,6 +386,7 @@ export class RaceRenderer {
     const signature=`${this.quality.shadows?1:0}|${this.quality.post>0?1:0}|${this.quality.detail?1:0}`;
     if(this._qualityShaderSignature!==signature){
       this._qualityShaderSignature=signature;
+      this.raceShadersReady=false;
       for(const scene of [this.garage,this.world])scene?.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])m.needsUpdate=true;});
       for(const material of materials.values()){
         if(material.isMeshPhysicalMaterial){material.clearcoat=this.quality.detail?1:.55;material.clearcoatRoughness=this.quality.detail?.055:.24;}
@@ -396,18 +398,32 @@ export class RaceRenderer {
   resize() {const w=Math.max(1,this.container.clientWidth),h=Math.max(1,this.container.clientHeight);this.pixelRatio=renderRatio(this.adaptive.level,w,h,devicePixelRatio);this.renderer.setPixelRatio(this.pixelRatio);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.post?.setSize(w,h,this.pixelRatio);this.sky?.setPixelScale?.(this.pixelRatio);}
   setContainer(container) {this.resizeObserver.disconnect();this.container=container;container.append(this.renderer.domElement);this.resizeObserver.observe(container);this.resize();this.adaptive.reset();this.lastRender=0;this.renderElapsed=0;}
   setCar(id) {this.garage.remove(this.garageCar);this.disposePrivate(this.garageCar);this.garageCar=makeCar(id);this.garage.add(this.garageCar);}
-  // Compile and submit the first race frame while the canvas is hidden. The
-  // cold shader compile then happens once per theme before the countdown starts,
-  // instead of stretching the countdown across many slow frames.
-  warmRaceFrame(race,playerId){
-    if(!this.world||this.mode!=='race'||!race)return false;
-    const canvas=this.renderer.domElement,previous=canvas.style.visibility;
-    canvas.style.visibility='hidden';
-    try{this.render(race,playerId,1/60,performance.now()/1000);}
-    catch(error){console.error('race warm-up failed',error);}
-    finally{canvas.style.visibility=previous;}
+  async warmRaceFrame(race,playerId,signal){
+    if(!this.world||this.mode!=='race'||this.contextLost){return false;}
+    if(!this.raceShadersReady&&this.renderer.extensions.has('KHR_parallel_shader_compile')){
+      try{
+        await this.post.compileScene(this.world,this.camera);
+      }catch{
+        // The first actual draw also compiles any programs that are still missing.
+      }
+    }
+    if(document.hidden&&!signal?.aborted){
+      await new Promise(resolve=>{
+        const finish=()=>{
+          document.removeEventListener('visibilitychange',onVisibility);
+          signal?.removeEventListener('abort',finish);
+          resolve();
+        };
+        const onVisibility=()=>{if(!document.hidden){finish();}};
+        document.addEventListener('visibilitychange',onVisibility);
+        signal?.addEventListener('abort',finish,{once:true});
+      });
+    }
+    if(signal?.aborted||this.contextLost){return false;}
+    this.render(race,playerId,1/60,performance.now()/1000);
+    this.raceShadersReady=!!this.lastRender;
     this.lastRender=0;this.renderElapsed=0;this.adaptive.reset();this.adaptive.warmup=1;
-    return true;
+    return this.raceShadersReady;
   }
   disposePrivate(root) {
     if(this.lightShow&&(root===this.world||root===this.lightShow.group)){this.lightShow.dispose();this.lightShow=null;}
@@ -456,7 +472,9 @@ export class RaceRenderer {
     };
   }
   buildTrack(id,rules='circuit') {
-    if(this.world){this.ghost=null;this.ghostPose=null;this.effects.group.removeFromParent();this.speedFx.group.removeFromParent();this.disposePrivate(this.world);}
+    if(this.world){this.effects.group.removeFromParent();this.speedFx.group.removeFromParent();this.disposePrivate(this.world);}
+    this.trackRules=rules;
+    this.raceShadersReady=false;
     const t=this.track=getTrack(id),preset=this.skyPreset=skyPreset(t),night=preset.night,arcade=t.theme==='arcade';
     this.sunDir=preset.sunDir;
     this.world=new THREE.Scene();this.world.background=new THREE.Color(preset.fog.color);this.world.environment=this.buildOutdoorEnvironment(t);this.world.environmentIntensity=preset.envIntensity;
@@ -501,7 +519,7 @@ export class RaceRenderer {
     const straight=t.boostStraight,entry=t.sample(straight.s+12);
     const straightSign=sign(rules==='arcade'?'BOOST STRAIGHT / 320 m':'BRAKE BEFORE TURN / 320 m',6,.9);straightSign.position.set(entry.x+entry.nx*11.5,entry.y+3,entry.z+entry.nz*11.5);straightSign.rotation.y=entry.yaw+Math.PI;this.world.add(straightSign);
     this.buildStartGate(t);
-    this.cars.clear();this.effects.reset();this.lastEvent=0;this.trapMeshes=new Map();this.cameraReady=false;this.shake=0;this.world.add(this.effects.group);this.world.add(this.speedFx.group);this.applyQuality();
+    this.world.add(this.effects.group,this.speedFx.group);this.applyQuality();
   }
   buildStartGate(t) {
     const start=t.sample(0),gate=new THREE.Group();gate.position.set(start.x,start.y,start.z);gate.rotation.y=start.yaw;
@@ -539,7 +557,31 @@ export class RaceRenderer {
       this.world.add(group);
     }
   }
-  setRace(race,playerId) {this.mode='race';this.buildTrack(race.trackId,race.rules);this.guidance=new CourseGuidance(this.track,race.checkpoints||[]);this.world.add(this.guidance.group);for(const r of race.racers){const colors=['#a44834','#597073','#929998','#ad9a77','#4a535f','#c7c3b5'],car=makeCar(r.car,r.bot?colors[r.slot]:undefined);this.cars.set(r.id,car);this.world.add(car);}this.adaptive.reset();this.lastRender=0;this.renderElapsed=0;}
+  setRace(race) {
+    this.mode='race';
+    if(this.track?.id!==race.trackId||this.trackRules!==race.rules||this.raceObjects?.parent!==this.world){
+      this.buildTrack(race.trackId,race.rules);
+    }else{
+      // Match a full track rebuild by releasing the inactive garage shadow target.
+      this.garageSun.shadow.map?.dispose();
+      this.garageSun.shadow.map=null;
+      this.raceObjects.removeFromParent();
+      this.disposePrivate(this.raceObjects);
+    }
+    this.cars.clear();this.trapMeshes=new Map();this.ghost=null;this.ghostPose=null;
+    this.effects.reset();this.lastEvent=0;this.cameraReady=false;this.shake=0;
+    this.raceObjects=new THREE.Group();
+    this.guidance=new CourseGuidance(this.track,race.checkpoints||[]);
+    this.raceObjects.add(this.guidance.group);
+    const colors=['#a44834','#597073','#929998','#ad9a77','#4a535f','#c7c3b5'];
+    for(const racer of race.racers){
+      const car=makeCar(racer.car,racer.bot?colors[racer.slot]:undefined);
+      this.cars.set(racer.id,car);
+      this.raceObjects.add(car);
+    }
+    this.world.add(this.raceObjects);
+    this.adaptive.reset();this.lastRender=0;this.renderElapsed=0;
+  }
   setGhost(pose,carId='comet'){
     this.ghostPose=pose;
     if(!pose){if(this.ghost)this.ghost.visible=false;return;}
@@ -553,7 +595,7 @@ export class RaceRenderer {
       model.userData.flame.visible=false;model.userData.shield.visible=false;
       // A replay is visual only: no race actor, collision, tyre effects or audio.
       const shadow=model.children.find(o=>o.isMesh&&o.geometry.type==='PlaneGeometry');if(shadow){shadow.removeFromParent();shadow.geometry.dispose();}
-      model.userData.carId=carId;this.ghost=model;this.world.add(model);
+      model.userData.carId=carId;this.ghost=model;this.raceObjects.add(model);
     }
   }
   get cameraMode(){return this._cameraMode||'chase';}
@@ -601,8 +643,8 @@ export class RaceRenderer {
       if(this.ghost.visible){const ground=t.sample(replay.s,replay.x);this.ghost.position.set(replay.worldX,ground.y+.04,replay.worldZ);this.ghost.rotation.set(-Math.atan(t.slope(replay.s)),replay.heading,0,'YXZ');for(const w of this.ghost.userData.wheels)w.roll.rotation.x+=replay.v*dt/.43;}
     }
     for(const item of this.items)item.group.visible=(me.pickupCooldowns?.[item.o.id]??-Infinity)<=race.time;
-    const ids=new Set(race.traps.map(tr=>tr.id));for(const [id,m] of this.trapMeshes)if(!ids.has(id)){this.world.remove(m);m.geometry.dispose();this.trapMeshes.delete(id);}
-    for(const tr of race.traps)if(!this.trapMeshes.has(tr.id)){const p=t.sample(tr.s,tr.x),m=new THREE.Mesh(new THREE.CircleGeometry(2.3,16),mat('#192026'));m.rotation.x=-Math.PI/2;m.position.set(p.x,p.y+.06,p.z);this.world.add(m);this.trapMeshes.set(tr.id,m);}
+    const ids=new Set(race.traps.map(tr=>tr.id));for(const [id,m] of this.trapMeshes)if(!ids.has(id)){m.removeFromParent();m.geometry.dispose();this.trapMeshes.delete(id);}
+    for(const tr of race.traps)if(!this.trapMeshes.has(tr.id)){const p=t.sample(tr.s,tr.x),m=new THREE.Mesh(new THREE.CircleGeometry(2.3,16),mat('#192026'));m.rotation.x=-Math.PI/2;m.position.set(p.x,p.y+.06,p.z);this.raceObjects.add(m);this.trapMeshes.set(tr.id,m);}
     for(const e of race.events){
       if(e.id<=this.lastEvent)continue;
       const car=this.cars.get(e.racer);

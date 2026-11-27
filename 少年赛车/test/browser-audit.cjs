@@ -28,16 +28,19 @@ function installFakeSocket(){
   await p.locator('[data-mode="lan"]').tap();await p.locator('#room-code').fill('2026');await p.locator('#start').tap();
   await p.locator('[data-mode="solo"]').tap();assert.equal(await p.locator('#start').isEnabled(),true);await p.locator('#start').tap();
   await p.evaluate(()=>{const old=testSockets[0];old.open();old.emit({type:'welcome',id:'obsolete-player'});old.emit({type:'lobby',room:'old',players:[]});old.emit({type:'state',state:{}});});
-  await p.waitForTimeout(200);const solo=await p.evaluate(()=>__racerDebug);assert.equal(solo.playerId,'local');assert.equal(solo.mode,'solo');assert.equal(solo.active,true);assert.equal(await p.locator('#room-dialog').isVisible(),false);
+  await p.waitForFunction(()=>__racerDebug.active);const solo=await p.evaluate(()=>__racerDebug);assert.equal(solo.playerId,'local');assert.equal(solo.mode,'solo');assert.equal(await p.locator('#room-dialog').isVisible(),false);
   await p.locator('#pause').tap();const pausedAt=await p.evaluate(()=>__racerDebug.time);await p.waitForTimeout(200);assert.equal(await p.evaluate(()=>__racerDebug.time),pausedAt);await p.locator('#quit').tap();
   console.log('PASS stale socket callbacks cannot alter a new solo game; settings persist; pause freezes time');
   await p.locator('[data-mode="lan"]').tap();await p.locator('#room-code').fill('3456');await p.locator('#start').tap();
   await p.evaluate(async()=>{
    const socket=testSockets.at(-1);socket.open();socket.emit({type:'welcome',id:'me'});
    window.testLobby={type:'lobby',room:'3456',host:'me',track:'coast',laps:2,difficulty:'easy',players:[{id:'me',name:'我',car:'comet',engine:'balanced',ready:true},{id:'peer',name:'朋友',car:'bolt',engine:'balanced',ready:true}]};socket.emit(testLobby);
-   const {createRace}=await import('/src/simulation.js');window.testRace=createRace({laps:2,rules:'arcade',players:[{id:'me'},{id:'peer'}]});testRace.time=1;testRace.status='racing';testRace.racers[0].item='shield';socket.emit({type:'race',state:testRace});
+   const {createRace}=await import('/src/simulation.js');window.testRace=createRace({laps:2,rules:'arcade',players:[{id:'me'},{id:'peer'}]});testRace.time=1;testRace.status='racing';testRace.racers[0].item='shield';socket.emit({type:'race',state:testRace});socket.emit(testLobby);
   });
-  await p.waitForTimeout(100);
+  assert.equal(await p.locator('#race-loading').isVisible(),false,'a lobby update cancels pending race preparation');
+  assert.equal(await p.locator('#room-dialog').isVisible(),true);
+  await p.evaluate(()=>testSockets.at(-1).emit({type:'race',state:testRace}));
+  await p.waitForFunction(()=>__racerDebug.active);
   await p.keyboard.press('KeyE');
   await p.waitForTimeout(120);assert.ok(await p.evaluate(()=>testSockets.at(-1).sent.some(m=>m.type==='input'&&m.input.itemPress===1&&m.input.item===false)));
   await p.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));});
@@ -53,7 +56,25 @@ function installFakeSocket(){
 
   const {page:a,context:ca}=await pageIn(),{page:b,context:cb}=await pageIn();const code=String(Date.now()).slice(-8);
   for(const [page,name] of [[a,'审查A'],[b,'审查B']]){await page.locator('#rules').selectOption('arcade');await page.locator('[data-mode="lan"]').tap();await page.locator('#nickname').fill(name);await page.locator('#room-code').fill(code);await page.locator('#start').tap();await page.locator('#room-dialog').waitFor({state:'visible'});}
+  await b.evaluate(async()=>{
+   const {RaceRenderer}=await import('/src/renderer.js'),warmRaceFrame=RaceRenderer.prototype.warmRaceFrame;
+   RaceRenderer.prototype.warmRaceFrame=async function(...args){
+    await new Promise(resolve=>{window.finishGuestPreparation=resolve;});
+    return warmRaceFrame.apply(this,args);
+   };
+  });
   await a.locator('#ready').tap();await b.locator('#ready').tap();await a.waitForFunction(()=>!document.getElementById('room-start').disabled);await a.locator('#room-start').tap();
+  await Promise.all([
+   a.getByRole('dialog',{name:'等待车手完成准备…'}).waitFor(),
+   b.waitForFunction(()=>typeof window.finishGuestPreparation==='function'),
+  ]);
+  assert.equal(await a.evaluate(()=>__racerDebug.active),false);
+  await b.evaluate(()=>finishGuestPreparation());
+  for(const page of [a,b]){
+   await page.waitForFunction(()=>__racerDebug.active&&__racerDebug.status==='countdown');
+   assert.ok(await page.evaluate(()=>__racerDebug.time<-2));
+  }
+  console.log('PASS both browsers start the LAN countdown only after the delayed guest is ready');
   // Stage this pickup after the opening traffic has passed. The controller
   // follows one fixed line; a live lateral collision is a separate driving case.
   await a.waitForFunction(()=>__racerDebug.status==='racing'&&__racerDebug.time>3.2);

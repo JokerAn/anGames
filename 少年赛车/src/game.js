@@ -12,6 +12,7 @@ const $=id=>document.getElementById(id);
 const controls=new Controls(),audio=new AudioEngine(),ghost=new GhostRecorder();let ghostEnabled=true;
 const raceHud=new RaceHud({onReset:()=>controls.requestReset(),onRestart:()=>{if(mode==='solo'&&gameActive)startSolo();else toast('联机比赛请返回房间后重新准备');},onGhost:()=>{ghostEnabled=!ghostEnabled;save();updateHudGhost();}});
 let graphics, mode='solo',race=null,playerId='local',paused=false,ws=null,lobby=null,joined=false,lastStateAt=0,lastEvent=0,lastCount='',resultShown=false,gameActive=false;
+let racePreparation=null;
 let choice={car:'comet',engine:'balanced',track:'coast',laps:2,difficulty:'normal',rules:'circuit'},saved={};
 try{saved=JSON.parse(localStorage.getItem('junior-racers')||'{}');if(!saved||typeof saved!=='object'||Array.isArray(saved))saved={};if(CARS.some(c=>c.id===saved.car))choice.car=saved.car;if(ENGINES.some(c=>c.id===saved.engine))choice.engine=saved.engine;if(TRACKS.some(c=>c.id===saved.track))choice.track=saved.track;$('nickname').value=String(saved.name||'').slice(0,12);ghostEnabled=saved.ghost!==false;$('auto-throttle').checked=false;if(saved.controlVersion===3&&saved.laps===3)choice.laps=3;if(saved.difficulty==='easy')choice.difficulty='easy';$('laps').value=String(choice.laps);$('difficulty').value=choice.difficulty;if(['arcade','timeattack'].includes(saved.rules))choice.rules=saved.rules;$('rules').value=choice.rules;}catch{}
 audio.enabled=saved.sound===true;$('sound').querySelector('span').textContent=audio.enabled?'音效开':'音效关';$('sound').setAttribute('aria-label',audio.enabled?'关闭音效':'开启音效');
@@ -43,13 +44,62 @@ $('sound').onclick=async()=>{const on=await audio.toggle();$('sound').querySelec
 $('help').onclick=()=>$('help-dialog').showModal();document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
 function send(data){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data));}
 $('start').onclick=()=>{if(audio.enabled)void audio.unlock();save();if(mode==='solo')startSolo();else connect();};
-function startSolo(){playerId='local';beginRace(createRace({...choice,players:[{id:'local',car:choice.car,engine:choice.engine,name:$('nickname').value||'你'}]}));}
-function beginRace(state){
+function startSolo(){playerId='local';return beginRace(createRace({...choice,players:[{id:'local',car:choice.car,engine:choice.engine,name:$('nickname').value||'你'}]}));}
+async function beginRace(state,preparationId=null){
+  if(racePreparation){return;}
+  const controller=new AbortController(),preparation={controller,state,id:preparationId},loading=$('race-loading');
+  racePreparation=preparation;
+  race=null;
+  gameActive=false;
+  controls.enabled=false;
+  controls.reset();
+  audio.update(null,false);
+  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+  $('race-loading-title').textContent='正在准备赛道…';
+  $('race-loading-track').textContent=getTrack(state.trackId).name;
+  loading.showModal();
+  try{
+    // Give the browser a paint before building the procedural scene.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(controller.signal.aborted){return;}
+    $('garage').hidden=true;
+    $('race-screen').hidden=false;
+    graphics.setContainer($('race-view'));
+    graphics.setRace(state);
+    const ready=await graphics.warmRaceFrame(state,playerId,controller.signal);
+    if(controller.signal.aborted){return;}
+    if(!ready){throw new Error('Could not prepare the race frame');}
+    if(preparationId){
+      $('race-loading-title').textContent='等待车手完成准备…';
+      send({type:'race-ready',preparationId});
+    }else{
+      finishRacePreparation(preparation.state);
+    }
+  }catch(error){
+    if(controller.signal.aborted){return;}
+    backToGarage();
+    toast('赛道准备中断，请重新进入赛道。');
+    console.error('race preparation failed',error);
+  }
+}
+function finishRacePreparation(state){
+  racePreparation=null;
+  $('race-loading').close();
+  activateRace(state);
+  if(document.hidden){showPause();}
+}
+function activateRace(state){
   race=state;ghost.begin(race,race.racers.find(r=>r.id===playerId));accumulator=0;hudAccum=0;inputAccum=0;paused=false;lastEvent=0;lastCount='';lastBoosting=false;resultShown=false;gameActive=true;lastStateAt=performance.now();
-  document.querySelectorAll('dialog[open]').forEach(d=>d.close());$('garage').hidden=true;$('race-screen').hidden=false;$('spectating').hidden=true;
+  $('spectating').hidden=true;
   $('race-sound').textContent=audio.enabled?'关闭音效':'开启音效';syncCameraLabel();controls.autoThrottle=false;controls.itemPress=0;controls.resetPress=0;controls.enabled=true;controls.reset();$('throttle-button').hidden=false;
-  $('race-screen').classList.toggle('circuit',race.rules!=='arcade');$('race-screen').classList.toggle('timeattack',race.rules==='timeattack');document.querySelector('[data-control="drift"]').setAttribute('aria-label',race.rules==='arcade'?'按住漂移，松开释放出弯加速，快捷键空格':'手刹漂移，快捷键空格');graphics.setContainer($('race-view'));graphics.setRace(race,playerId);graphics.warmRaceFrame(race,playerId);$('hud-track').textContent=getTrack(race.trackId).name;
+  $('race-screen').classList.toggle('circuit',race.rules!=='arcade');$('race-screen').classList.toggle('timeattack',race.rules==='timeattack');document.querySelector('[data-control="drift"]').setAttribute('aria-label',race.rules==='arcade'?'按住漂移，松开释放出弯加速，快捷键空格':'手刹漂移，快捷键空格');$('hud-track').textContent=getTrack(race.trackId).name;
   $('race-message').textContent='';raceHud.sync(race,race.racers.find(r=>r.id===playerId),getTrack(race.trackId),cornerAdvice(getTrack(race.trackId),race.racers.find(r=>r.id===playerId).s,race.racers.find(r=>r.id===playerId)));updateHudGhost();$('speed-lines').style.opacity=0;updateHUD();window.scrollTo(0,0);armBackGuard();
+}
+function cancelRacePreparation(){
+  if(!racePreparation){return;}
+  racePreparation.controller.abort();
+  racePreparation=null;
+  $('race-loading').close();
 }
 function connect(){
   const room=$('room-code').value.trim();
@@ -64,7 +114,7 @@ function connect(){
   },6000);
   socket.onopen=()=>{
     if(ws!==socket||mode!=='lan'){socket.close();return;}
-    socket.send(JSON.stringify({type:'join',room,...choice,name:$('nickname').value}));
+    socket.send(JSON.stringify({type:'join',room,...choice,name:$('nickname').value,waitForRaceReady:true}));
   };
   socket.onmessage=e=>{
     // Closed/replaced sockets may still have queued callbacks. They cannot change a new game.
@@ -77,13 +127,20 @@ function connect(){
     }
     if(msg.type==='notice'){if(lobby&&msg.host){lobby.host=msg.host;if(resultShown)$('again').hidden=lobby.host!==playerId;}toast(msg.message);}
     if(msg.type==='lobby'){
+      cancelRacePreparation();
       clearTimeout(timer);lobby=msg;joined=true;race=null;gameActive=false;paused=false;resultShown=false;
       controls.enabled=false;controls.reset();audio.update(null,false);
       $('pause-dialog').close();$('result-dialog').close();$('garage').hidden=false;$('race-screen').hidden=true;
       graphics.mode='garage';graphics.setContainer($('garage-view'));renderLobby();
     }
-    if(msg.type==='race'&&joined)beginRace(msg.state);
-    if(msg.type==='state'&&joined&&gameActive){race=msg.state;ghost.sample(race,race.racers.find(r=>r.id===playerId));lastStateAt=performance.now();}
+    if(msg.type==='race'&&joined)beginRace(msg.state,msg.preparationId);
+    if(msg.type==='race-start'&&joined&&racePreparation?.id&&racePreparation.id===msg.preparationId){
+      finishRacePreparation(msg.state);
+    }
+    if(msg.type==='state'&&joined){
+      if(racePreparation){racePreparation.state=msg.state;}
+      else if(gameActive){race=msg.state;ghost.sample(race,race.racers.find(r=>r.id===playerId));lastStateAt=performance.now();}
+    }
   };
   socket.onerror=()=>{if(ws===socket)toast('无法连接房间服务，请从电脑提供的地址打开游戏。');};
   socket.onclose=()=>{
@@ -91,7 +148,8 @@ function connect(){
     ws=null;$('start').disabled=false;$('start-text').textContent=mode==='lan'?'创建 / 加入房间':'进入赛道';
     if(!joined)return;
     joined=false;$('room-dialog').close();controls.enabled=false;controls.reset();
-    if(gameActive&&!resultShown){
+    if(racePreparation){backToGarage();}
+    else if(gameActive&&!resultShown){
       paused=true;$('pause-title').textContent='连接已断开';
       $('pause-description').textContent='无法继续同步比赛，请返回车库重新加入。';$('resume').hidden=true;
       if(!$('pause-dialog').open)$('pause-dialog').showModal();
@@ -118,8 +176,10 @@ window.addEventListener('keydown',e=>{if(e.code==='Escape'&&gameActive&&!resultS
 document.addEventListener('visibilitychange',()=>{if(document.hidden){audio.update(null,false);if(gameActive){controls.reset();showPause();}}});
 document.addEventListener('graphics-quality',e=>{$('garage-quality').textContent=`自动画质 · ${e.detail}`;$('quality-label').textContent=e.detail;});if(graphics){$('garage-quality').textContent=`自动画质 · ${graphics.quality.name}`;$('quality-label').textContent=graphics.quality.name;}
 document.addEventListener('graphics-restored',()=>toast('图形画面已恢复，可继续比赛。'));
-document.addEventListener('graphics-lost',()=>{if(gameActive)showPause();toast('图形画面暂时中断，正在等待浏览器恢复。');});
-function backToGarage(){leaveRoom();document.querySelectorAll('dialog[open]').forEach(d=>d.close());race=null;gameActive=false;paused=false;controls.enabled=false;controls.reset();$('garage').hidden=false;$('race-screen').hidden=true;graphics.mode='garage';graphics.setContainer($('garage-view'));audio.update(null,false);}
+document.addEventListener('graphics-lost',()=>{if(racePreparation){backToGarage();}else if(gameActive){showPause();}toast('图形画面暂时中断，正在等待浏览器恢复。');});
+function backToGarage(){cancelRacePreparation();leaveRoom();document.querySelectorAll('dialog[open]').forEach(d=>d.close());race=null;gameActive=false;paused=false;controls.enabled=false;controls.reset();$('garage').hidden=false;$('race-screen').hidden=true;graphics.mode='garage';graphics.setContainer($('garage-view'));audio.update(null,false);}
+$('cancel-race-loading').onclick=backToGarage;
+$('race-loading').addEventListener('cancel',event=>{event.preventDefault();backToGarage();});
 $('quit').onclick=backToGarage;$('result-back').onclick=backToGarage;$('again').onclick=()=>{if(mode==='solo')startSolo();else send({type:'rematch'});};
 const formatTime=t=>`${String(Math.floor(Math.max(0,t)/60)).padStart(2,'0')}:${(Math.max(0,t)%60).toFixed(2).padStart(5,'0')}`;
 let leaderboardSignature='';
@@ -173,10 +233,11 @@ document.addEventListener('touchmove',e=>{if(!gameActive)return;const t=e.touche
 // Keep a sentinel history entry so the hardware/gesture back closes the race and
 // returns to the garage instead of leaving the page entirely.
 function armBackGuard(){history.pushState({screen:'race'},'');}
-window.addEventListener('popstate',()=>{if(gameActive){backToGarage();toast('已返回车库');}});
+window.addEventListener('popstate',()=>{if(gameActive||racePreparation){backToGarage();toast('已返回车库');}});
 
 let prev=performance.now(),accumulator=0,hudAccum=0,inputAccum=0,lastBoosting=false,screenshotFrozen=false;
 function frame(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
+  if(racePreparation){requestAnimationFrame(frame);return;}
   if(race&&gameActive){
     const input=controls.read();
     if(mode==='solo'&&!paused&&!screenshotFrozen){race.racers.find(r=>r.id===playerId).input=input;accumulator+=dt;while(accumulator>=1/60){stepRace(race,1/60);ghost.sample(race,race.racers.find(r=>r.id===playerId));accumulator-=1/60;}}
@@ -258,7 +319,7 @@ if(new URLSearchParams(location.search).has('evidence')){
     }
     if(gameActive)backToGarage();
     choice.track=config.track;choice.rules=config.rules;choice.laps=2;choice.car='comet';choice.engine='balanced';choice.difficulty='normal';
-    startSolo();
+    await startSolo();
     await frames(2);
     await framePack(config);
     const coach=$('dismiss-driving-coach');if(coach&&!coach.hidden&&coach.offsetParent!==null)coach.click();

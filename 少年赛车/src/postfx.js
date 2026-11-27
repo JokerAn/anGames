@@ -450,6 +450,21 @@ export class PostPipeline {
     return this;
   }
 
+  compileScene(scene, camera) {
+    const renderer = this.renderer;
+    if (!this.enabled || !this._ensureTargets()) {
+      return renderer.compileAsync(scene, camera);
+    }
+    // Three.js selects shader variants using the active render target's color space.
+    const previousTarget = renderer.getRenderTarget();
+    renderer.setRenderTarget(this._sceneTarget);
+    try {
+      return renderer.compileAsync(scene, camera);
+    } finally {
+      renderer.setRenderTarget(previousTarget);
+    }
+  }
+
   render(scene, camera) {
     const renderer = this.renderer;
     if (!renderer) return;

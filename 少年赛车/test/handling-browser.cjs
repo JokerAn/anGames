@@ -63,7 +63,7 @@ const output=path.join(__dirname,'artifacts');fs.mkdirSync(output,{recursive:tru
     await page.setViewportSize({width:1280,height:800});await page.selectOption('#rules','circuit');await page.click('#start');
     await page.waitForFunction(()=>__racerDebug.active);assert.equal(await page.locator('#drift-display').isVisible(),false);assert.equal(await page.locator('#item-readout').isVisible(),false);
     await page.click('#pause');await page.click('#quit');
-    await page.emulateMedia({reducedMotion:'reduce'});await page.selectOption('#rules','arcade');await page.click('#start');await page.waitForFunction(()=>__racerDebug.render.cameraPose);
+    await page.emulateMedia({reducedMotion:'reduce'});await page.selectOption('#rules','arcade');await page.click('#start');await page.waitForFunction(()=>__racerDebug.active);
     const reduced=await page.evaluate(()=>__racerDebug.render.cameraPose);assert.equal(reduced.roll,0);report.push({case:'reduced-motion',cameraPose:reduced});
     assert.deepEqual(errors,[]);fs.writeFileSync(path.join(output,'handling-results.json'),JSON.stringify({report,errors},null,2));console.log(JSON.stringify({passed:report.length+1,report,errors},null,2));
     await context.close();

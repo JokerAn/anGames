@@ -17,7 +17,7 @@ const artifacts=path.join(__dirname,'artifacts');
     await p.locator('#sound').tap();assert.equal(await p.locator('#sound span').textContent(),'音效开');await p.locator('#sound').tap();assert.equal(await p.locator('#sound span').textContent(),'音效关');
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await p.screenshot({path:path.join(artifacts,'realism-garage-mobile.png'),fullPage:true});
-    assert.equal(await p.locator('#auto-throttle').isEnabled(),false);await p.locator('#start').tap();await p.waitForTimeout(4100);assert.equal(await p.evaluate(()=>__racerDebug.racers[0].v),0);assert.equal(await p.locator('[data-control="item"]').isVisible(),false);
+    assert.equal(await p.locator('#auto-throttle').isEnabled(),false);await p.locator('#start').tap();await p.waitForFunction(()=>__racerDebug.status==='racing');assert.equal(await p.evaluate(()=>__racerDebug.racers[0].v),0);assert.equal(await p.locator('[data-control="item"]').isVisible(),false);
     const client=await context.newCDPSession(p);
     const point=async selector=>{const box=await p.locator(selector).boundingBox();return {x:box.x+box.width/2,y:box.y+box.height/2};};
     const throttle=await point('#throttle-button');
@@ -36,10 +36,11 @@ const artifacts=path.join(__dirname,'artifacts');
     await p.locator('#pause').tap();await p.locator('#quit').tap();
     for(const track of ['canyon','neon']){await p.locator(`[data-track="${track}"]`).tap();await p.locator('#start').tap();await p.waitForFunction(()=>__racerDebug.status==='racing');await p.keyboard.down('KeyW');await p.waitForTimeout(600);await p.keyboard.up('KeyW');assert.ok(await p.evaluate(()=>__racerDebug.racers.find(r=>r.id===__racerDebug.playerId).v)>5);await p.screenshot({path:path.join(artifacts,`realism-${track}-mobile.png`)});report.push({case:track,...await p.evaluate(()=>__racerDebug.render)});await p.locator('#pause').tap();await p.locator('#quit').tap();}
     // Fixed camera/car templates should not leak geometry or textures on rematch.
-    await p.locator('[data-track="coast"]').tap();await p.locator('#start').tap();await p.waitForTimeout(500);const before=await p.evaluate(()=>__racerDebug.render);
-    for(let i=0;i<4;i++){await p.locator('#pause').tap();await p.locator('#quit').tap();await p.locator('#start').tap();await p.waitForTimeout(350);}
+    const waitForGridFrames=()=>p.waitForFunction(()=>__racerDebug.status==='countdown'&&__racerDebug.time>-3.1);
+    await p.locator('[data-track="coast"]').tap();await p.locator('#start').tap();await waitForGridFrames();const before=await p.evaluate(()=>__racerDebug.render);
+    for(let i=0;i<4;i++){await p.locator('#pause').tap();await p.locator('#quit').tap();await p.locator('#start').tap();await waitForGridFrames();}
     const after=await p.evaluate(()=>__racerDebug.render);report.push({case:'rematch-resources',before:{geometries:before.geometries,textures:before.textures},after:{geometries:after.geometries,textures:after.textures}});assert.ok(after.geometries<=before.geometries+2,JSON.stringify({before,after}));assert.ok(after.textures<=before.textures+1,JSON.stringify({before,after}));await context.close();
-    const low=await setup({width:844,height:390},{cores:2,memory:2},3);await low.page.locator('#start').tap();await low.page.waitForTimeout(5600);const lowInfo=await low.page.evaluate(()=>({render:__racerDebug.render,width:document.querySelector('#race-view canvas').width,height:document.querySelector('#race-view canvas').height}));
+    const low=await setup({width:844,height:390},{cores:2,memory:2},3);await low.page.locator('#start').tap();await low.page.waitForFunction(()=>__racerDebug.active);const lowInfo=await low.page.evaluate(()=>({render:__racerDebug.render,width:document.querySelector('#race-view canvas').width,height:document.querySelector('#race-view canvas').height}));
     assert.equal(lowInfo.render.level,0);assert.equal(lowInfo.render.shadows,false);assert.equal(lowInfo.render.targetFps,30);assert.ok(lowInfo.width*lowInfo.height<=650000);await low.page.screenshot({path:path.join(artifacts,'realism-low-budget-mobile.png')});report.push({case:'low-budget',...lowInfo});await low.context.close();
     const switches=await setup({width:844,height:390},{cores:8,memory:8});
     const levels=await switches.page.evaluate(async()=>{
