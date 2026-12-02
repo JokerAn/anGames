@@ -80,3 +80,6 @@
 
 #drift-score{display:block;font-family:ui-monospace,monospace;font-size:9px;letter-spacing:.6px;color:var(--mint);margin-top:3px}
 @media(max-width:700px) and (orientation:portrait){#drift-score{font-size:8px}}
+
+.rotate-hint{position:absolute;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 84px));transform:translateX(-50%);padding:8px 14px;border:1px solid #b3c0b64a;border-radius:4px;background:#141a20d9;color:#e7d5b8;font-size:11px;letter-spacing:.5px;pointer-events:none;display:none;z-index:6}
+@media (orientation:portrait) and (max-width:900px){.rotate-hint{display:block}}

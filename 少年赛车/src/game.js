@@ -9,10 +9,12 @@ import {GhostRecorder} from './ghost.js';
 import {driftFeedback} from './drift.js';
 import {createDriftScore, stepDriftScore, formatScore} from './drift-score.js';
 import {createMobileShell} from './mobile.js';
+import {bus} from './events.js';
 import {itemPreview} from './items.js';
 const $=id=>document.getElementById(id);
 const controls=new Controls(),audio=new AudioEngine(),ghost=new GhostRecorder();let ghostEnabled=true;
-const mobile=createMobileShell();let driftScore=createDriftScore(),driftBestKey='',lastCrashEvent=0;
+const mobile=createMobileShell();let driftScore=createDriftScore(),driftBestKey='',lastCrashEvent=0,lastDriftTier=0;
+bus.on('drift:tier',({tier})=>{if(tier>=2)mobile.vibrate(tier===3?[18,30,18]:14);});
 const raceHud=new RaceHud({onReset:()=>controls.requestReset(),onRestart:()=>{if(mode==='solo'&&gameActive)startSolo();else toast('联机比赛请返回房间后重新准备');},onGhost:()=>{ghostEnabled=!ghostEnabled;save();updateHudGhost();}});
 let graphics, mode='solo',race=null,playerId='local',paused=false,ws=null,lobby=null,joined=false,lastStateAt=0,lastEvent=0,lastCount='',resultShown=false,gameActive=false;
 let racePreparation=null;
@@ -95,7 +97,7 @@ function activateRace(state){
   race=state;ghost.begin(race,race.racers.find(r=>r.id===playerId));accumulator=0;hudAccum=0;inputAccum=0;paused=false;lastEvent=0;lastCount='';lastBoosting=false;resultShown=false;gameActive=true;lastStateAt=performance.now();
   $('spectating').hidden=true;
   $('race-sound').textContent=audio.enabled?'关闭音效':'开启音效';syncCameraLabel();controls.autoThrottle=false;controls.itemPress=0;controls.resetPress=0;controls.enabled=true;controls.reset();$('throttle-button').hidden=false;
-driftScore=createDriftScore();driftBestKey='junior-racers:drift-best:'+race.trackId;try{driftScore.best=Number(localStorage.getItem(driftBestKey)||0)||0;}catch{}lastCrashEvent=0;
+driftScore=createDriftScore();lastDriftTier=0;driftBestKey='junior-racers:drift-best:'+race.trackId;try{driftScore.best=Number(localStorage.getItem(driftBestKey)||0)||0;}catch{}lastCrashEvent=0;
 void mobile.enterRace({onPause:()=>{if(gameActive&&!paused&&!resultShown)showPause();}});
   $('race-screen').classList.toggle('circuit',race.rules!=='arcade');$('race-screen').classList.toggle('timeattack',race.rules==='timeattack');document.querySelector('[data-control="drift"]').setAttribute('aria-label',race.rules==='arcade'?'按住漂移，松开释放出弯加速，快捷键空格':'手刹漂移，快捷键空格');$('hud-track').textContent=getTrack(race.trackId).name;
   $('race-message').textContent='';raceHud.sync(race,race.racers.find(r=>r.id===playerId),getTrack(race.trackId),cornerAdvice(getTrack(race.trackId),race.racers.find(r=>r.id===playerId).s,race.racers.find(r=>r.id===playerId)));updateHudGhost();$('speed-lines').style.opacity=0;updateHUD();window.scrollTo(0,0);armBackGuard();
@@ -246,7 +248,7 @@ function frame(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
   if(race&&gameActive){
     const input=controls.read();
     if(mode==='solo'&&!paused&&!screenshotFrozen){race.racers.find(r=>r.id===playerId).input=input;accumulator+=dt;while(accumulator>=1/60){stepRace(race,1/60);ghost.sample(race,race.racers.find(r=>r.id===playerId));accumulator-=1/60;}}
-    if(!paused&&race.status!=='finished'){const meNow=race.racers.find(r=>r.id===playerId);const crashHit=race.events.find(e=>e.racer===playerId&&e.type==='hit'&&e.id>lastCrashEvent);if(crashHit){lastCrashEvent=crashHit.id;}stepDriftScore(driftScore,{drifting:!!meNow?.drifting,tier:meNow?.driftTier||0,speed:(meNow?.v||0)*3.6,crashed:!!crashHit},dt);if(driftScore.score>driftScore.best)driftScore.best=driftScore.score;}
+    if(!paused&&race.status!=='finished'){const meNow=race.racers.find(r=>r.id===playerId);const crashHit=race.events.find(e=>e.racer===playerId&&e.type==='hit'&&e.id>lastCrashEvent);if(crashHit){lastCrashEvent=crashHit.id;}const tierNow=meNow?.driftTier||0;if(tierNow>lastDriftTier)bus.emit('drift:tier',{tier:tierNow});lastDriftTier=tierNow;stepDriftScore(driftScore,{drifting:!!meNow?.drifting,tier:tierNow,speed:(meNow?.v||0)*3.6,crashed:!!crashHit},dt);if(driftScore.score>driftScore.best)driftScore.best=driftScore.score;}
     if(mode==='lan'&&joined){inputAccum+=dt;if(inputAccum>1/30){send({type:'input',input});inputAccum=0;}if(now-lastStateAt>6000&&!$('pause-dialog').open){showPause();$('pause-title').textContent='网络暂时没有响应';$('pause-description').textContent='请检查 Wi-Fi，恢复后点击继续比赛。';}}
     // Render interpolation only; race rules are evaluated by the server in LAN mode.
     let display=race;
