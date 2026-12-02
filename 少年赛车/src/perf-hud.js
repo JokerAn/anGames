@@ -11,7 +11,7 @@ export class PerfHud {
       +'padding:6px 8px;white-space:pre;text-shadow:0 1px 2px #000';
     el.textContent='perf…';document.body.append(el);this.el=el;
   }
-  tick(frameMs,graphics) {
+  tick(frameMs,graphics,jsWork) {
     if(!this.enabled||!this.el)return;
     if(Number.isFinite(frameMs)&&frameMs>0){this.samples.push(frameMs);if(this.samples.length>this.max)this.samples.shift();}
     this.acc+=Number(frameMs)||0;
@@ -25,7 +25,7 @@ export class PerfHud {
     const pr=Number(graphics?.pixelRatio)||0;
     const c=graphics?.renderer?.domElement;
     const drawMs=Number(graphics?.lastDrawMs)||0;
-    const jsMs=Math.max(0,p50-drawMs);
+    const jsMs=Number.isFinite(jsWork)&&jsWork>=0?jsWork:Math.max(0,p50-drawMs);
     this.el.textContent=
       fps.toFixed(0)+' fps  p50 '+p50.toFixed(1)+'  p95 '+p95.toFixed(1)+' ms'+"\n"
       +'draws '+Math.trunc(info.calls||0)+'  tris '+Math.round((info.triangles||0)/1000)+'k  '+(c?c.width+'x'+c.height:'-')+"\n"

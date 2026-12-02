@@ -313,6 +313,7 @@ function instance(geo,material,count,place) {
 export class RaceRenderer {
   constructor(container) {
     const forced=new URLSearchParams(location.search).get('q');
+    this.forceDirect=new URLSearchParams(location.search).get('fx')==='off';
     this.adaptive=new AdaptiveQuality(navigator,forced===null?undefined:Number(forced));this.quality=this.adaptive.profile;this.container=container;this.mode='garage';this.cameraMode='chase';
     this.renderer=new THREE.WebGLRenderer({antialias:this.adaptive.level>=2,powerPreference:'default',alpha:false});
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.info.autoReset=false;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this._shadowFrame=0;this.lastDrawMs=0;
@@ -396,7 +397,7 @@ export class RaceRenderer {
         material.needsUpdate=true;
       }
     }
-    this.post?.configure(this.quality);this.resize();this.sky?.setPixelScale?.(this.pixelRatio);document.dispatchEvent(new CustomEvent('graphics-quality',{detail:this.quality.name}));
+    this.post?.configure(this.quality);if(this.forceDirect&&this.post)this.post.enabled=false;this.resize();this.sky?.setPixelScale?.(this.pixelRatio);document.dispatchEvent(new CustomEvent('graphics-quality',{detail:this.quality.name}));
   }
   resize() {const w=Math.max(1,this.container.clientWidth),h=Math.max(1,this.container.clientHeight);this.pixelRatio=renderRatio(this.adaptive.level,w,h,devicePixelRatio);
     // 顶配机型设置分辨率下限：任何重算都不能把画面拉回糊的状态。

@@ -245,7 +245,7 @@ function armBackGuard(){history.pushState({screen:'race'},'');}
 window.addEventListener('popstate',()=>{if(gameActive||racePreparation){backToGarage();toast('已返回车库');}});
 
 let frameCount=0,prev=performance.now(),accumulator=0,hudAccum=0,inputAccum=0,lastBoosting=false,screenshotFrozen=false;
-function frame(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
+function frame(now){const workStart=performance.now();const dt=Math.min(.1,(now-prev)/1000);prev=now;
   if(racePreparation){perfHud.tick(dt*1000,graphics);requestAnimationFrame(frame);return;}
   if(race&&gameActive){
     const input=controls.read();
@@ -258,7 +258,7 @@ function frame(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
     if(!paused){graphics?.setGhost(ghostEnabled&&race.rules==='timeattack'&&race.status==='racing'&&!resultShown?ghost.playback(race.time):null,race.racers.find(r=>r.id===playerId).car);graphics?.render(display,playerId,dt,now/1000);}
     hudAccum+=dt;if(hudAccum>.08){updateHUD();hudAccum=0;}const audible=race.racers.find(r=>r.id===playerId);if(((frameCount+1)&1)===0)audio.update(audible,!paused&&controls.enabled&&race.status==='racing'&&audible.finishTime===null,{throttle:input.throttle,camera:graphics?.cameraMode,race});frameCount=(frameCount+1)&1;
   }else {graphics?.render(null,null,dt,now/1000);audio.update(null,false);}
-  perfHud.tick(dt*1000,graphics);
+  perfHud.tick(dt*1000,graphics,performance.now()-workStart-(graphics?.lastDrawMs||0));
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
