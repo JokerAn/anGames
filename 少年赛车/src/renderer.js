@@ -397,7 +397,9 @@ export class RaceRenderer {
     }
     this.post?.configure(this.quality);this.resize();this.sky?.setPixelScale?.(this.pixelRatio);document.dispatchEvent(new CustomEvent('graphics-quality',{detail:this.quality.name}));
   }
-  resize() {const w=Math.max(1,this.container.clientWidth),h=Math.max(1,this.container.clientHeight);this.pixelRatio=renderRatio(this.adaptive.level,w,h,devicePixelRatio);this.renderer.setPixelRatio(this.pixelRatio);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.post?.setSize(w,h,this.pixelRatio);this.sky?.setPixelScale?.(this.pixelRatio);}
+  resize() {const w=Math.max(1,this.container.clientWidth),h=Math.max(1,this.container.clientHeight);this.pixelRatio=renderRatio(this.adaptive.level,w,h,devicePixelRatio);
+    // 顶配机型设置分辨率下限：任何重算都不能把画面拉回糊的状态。
+    if(this.adaptive.pinned)this.pixelRatio=Math.max(this.pixelRatio,Math.min(2,devicePixelRatio||1));this.renderer.setPixelRatio(this.pixelRatio);this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.post?.setSize(w,h,this.pixelRatio);this.sky?.setPixelScale?.(this.pixelRatio);}
   setContainer(container) {this.resizeObserver.disconnect();this.container=container;container.append(this.renderer.domElement);this.resizeObserver.observe(container);this.resize();this.adaptive.reset();this.lastRender=0;this.renderElapsed=0;}
   setCar(id) {this.garage.remove(this.garageCar);this.disposePrivate(this.garageCar);this.garageCar=makeCar(id);this.garage.add(this.garageCar);}
   async warmRaceFrame(race,playerId,signal){
@@ -472,6 +474,7 @@ export class RaceRenderer {
       aberration:night?.45:.28,
       speed:.85,
       sharpen:this.adaptive.level>=2?(this.adaptive.level>=3?.32:.22):0,
+      fxaa:this.adaptive.level>=3?.9:this.adaptive.level>=2?.8:0,
     };
   }
   buildTrack(id,rules='circuit') {

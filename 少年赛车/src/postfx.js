@@ -25,6 +25,7 @@ const DEFAULT_STYLE = {
   aberration: 0.35,
   speed: 0.5,       // radial-blur gain fed by update()'s speed01/boost01
   sharpen: 0.18,    // unsharp mask on the HDR scene, counters post/bloom softness
+  fxaa: 0.0,        // edge-only smoothing; 0 disables entirely
 };
 
 const STYLE_RANGES = {
@@ -40,6 +41,7 @@ const STYLE_RANGES = {
   aberration: [0, 1],
   speed: [0, 1],
   sharpen: [0, 1],
+  fxaa: [0, 1],
 };
 
 const STYLE_KEYS = Object.keys(STYLE_RANGES);
@@ -134,6 +136,7 @@ uniform float uVignette;
 uniform float uGrain;
 uniform float uAberration;
 uniform float uSharpen;
+uniform float uFxaa;
 uniform float uSpeed;
 uniform float uTime;
 uniform float uAspect;
@@ -182,6 +185,26 @@ void main() {
     texture2D(uScene, uv).g,
     texture2D(uScene, uv - ab).b
   );
+
+  // Edge-only smoothing. Runs before sharpening so thin rails/kerbs stop
+  // shimmering while flat paint and asphalt keep their detail.
+  if (uFxaa > 0.001) {
+    vec2 st = 1.0 / max(uResolution, vec2(1.0));
+    vec3 sx1 = texture2D(uScene, uv + vec2(st.x, 0.0)).rgb;
+    vec3 sx2 = texture2D(uScene, uv - vec2(st.x, 0.0)).rgb;
+    vec3 sy1 = texture2D(uScene, uv + vec2(0.0, st.y)).rgb;
+    vec3 sy2 = texture2D(uScene, uv - vec2(0.0, st.y)).rgb;
+    float lc = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    float l0 = dot(sx1, vec3(0.2126, 0.7152, 0.0722));
+    float l1 = dot(sx2, vec3(0.2126, 0.7152, 0.0722));
+    float l2 = dot(sy1, vec3(0.2126, 0.7152, 0.0722));
+    float l3 = dot(sy2, vec3(0.2126, 0.7152, 0.0722));
+    float mn = min(min(min(l0, l1), min(l2, l3)), lc);
+    float mx = max(max(max(l0, l1), max(l2, l3)), lc);
+    float edge = smoothstep(0.05, 0.26, mx - mn);
+    vec3 avg = (sx1 + sx2 + sy1 + sy2) * 0.25;
+    color = mix(color, avg, edge * uFxaa * 0.55);
+  }
 
   // Unsharp mask restores micro-detail the HDR target + bloom soften.
   if (uSharpen > 0.001) {
@@ -336,6 +359,7 @@ export class PostPipeline {
         uBloomW: { value: this._bloomWeights },
         uBloomMix: { value: 1 },
         uResolution: { value: new THREE.Vector2(1, 1) },
+        uFxaa: { value: 0 },
         uExposure: { value: this._style.exposure },
         uThreshold: { value: this._style.threshold },
         uSaturation: { value: this._style.saturation },
@@ -571,6 +595,7 @@ export class PostPipeline {
     const uniforms = this._compositeMaterial.uniforms;
     uniforms.uExposure.value = style.exposure;
     if (uniforms.uSharpen) uniforms.uSharpen.value = style.sharpen;
+    if (uniforms.uFxaa) uniforms.uFxaa.value = style.fxaa;
     uniforms.uSaturation.value = style.saturation;
     uniforms.uContrast.value = style.contrast;
     uniforms.uTemperature.value = style.temperature;
