@@ -62,12 +62,17 @@ export function stepRace(race, dt) {
   for(const racer of race.racers)racer.impactThisStep=false;
   for (const r of race.racers) {
     if (r.finishTime !== null) {r.v *= Math.exp(-dt*2); continue;}
-    const input=r.bot?driverInput(race,r,track):cleanInput(r.input);
+    // AI 决策按 30 Hz 缓存：转向目标不会在 16 ms 内突变，省下的主线程时间留给物理与渲染。
+    let input;
+    if(r.bot){
+      if(!r._aiInput||race.time-(r._aiAt??-1)>=1/30){r._aiInput=driverInput(race,r,track);r._aiAt=race.time;}
+      input=r._aiInput;
+    } else input=cleanInput(r.input);
     r.botStuckTime=r.bot&&r.v<1.5&&(Math.abs(r.headingError)>.5||r.offRoad)?(r.botStuckTime||0)+dt:0;
     const botRecovery=r.bot&&(r._missedCheckpoint||r.botStuckTime>2.5);
+    if(botRecovery)input={...input,throttle:false,brake:true,park:true,steer:0};
     if(input.resetPress>r.lastResetPress&&!r.bot||botRecovery){
       const pose=resetRaceRacer(race,r,track);Object.assign(r,pose,{resetGrace:1.2,driftCharge:0,driftTier:0,driftDirection:0,driftBoost:0,boost:0,overdrive:0,botStuckTime:0});syncVehiclePose(r,track);previous.set(r.id,{s:r.s,x:r.x,v:0});event(race,r,'reset','返回上一检查点 · +3 秒');
-      if(botRecovery)Object.assign(input,{throttle:false,brake:true,park:true,steer:0});
     }
     r.lastResetPress=Math.max(r.lastResetPress||0,input.resetPress||0);
     const car = CARS.find(c => c.id === r.car), engine = ENGINES.find(e => e.id === r.engine);

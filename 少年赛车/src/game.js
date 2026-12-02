@@ -244,7 +244,7 @@ document.addEventListener('touchmove',e=>{if(!gameActive)return;const t=e.touche
 function armBackGuard(){history.pushState({screen:'race'},'');}
 window.addEventListener('popstate',()=>{if(gameActive||racePreparation){backToGarage();toast('已返回车库');}});
 
-let prev=performance.now(),accumulator=0,hudAccum=0,inputAccum=0,lastBoosting=false,screenshotFrozen=false;
+let frameCount=0,prev=performance.now(),accumulator=0,hudAccum=0,inputAccum=0,lastBoosting=false,screenshotFrozen=false;
 function frame(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
   if(racePreparation){perfHud.tick(dt*1000,graphics);requestAnimationFrame(frame);return;}
   if(race&&gameActive){
@@ -256,7 +256,7 @@ function frame(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
     let display=race;
     if(mode==='lan'&&race.status==='racing'){const ahead=Math.min(.1,(now-lastStateAt)/1000);display={...race,racers:race.racers.map(r=>({...r,s:r.s+(r.finishTime===null?(r.forwardSpeed??r.v)*Math.cos(r.headingError||0)*ahead:0),worldX:r.worldX+(r.finishTime===null?(r.worldVelocityX||0)*ahead:0),worldZ:r.worldZ+(r.finishTime===null?(r.worldVelocityZ||0)*ahead:0)}))};}
     if(!paused){graphics?.setGhost(ghostEnabled&&race.rules==='timeattack'&&race.status==='racing'&&!resultShown?ghost.playback(race.time):null,race.racers.find(r=>r.id===playerId).car);graphics?.render(display,playerId,dt,now/1000);}
-    hudAccum+=dt;if(hudAccum>.08){updateHUD();hudAccum=0;}const audible=race.racers.find(r=>r.id===playerId);audio.update(audible,!paused&&controls.enabled&&race.status==='racing'&&audible.finishTime===null,{throttle:input.throttle,camera:graphics?.cameraMode,race});
+    hudAccum+=dt;if(hudAccum>.08){updateHUD();hudAccum=0;}const audible=race.racers.find(r=>r.id===playerId);if(((frameCount+1)&1)===0)audio.update(audible,!paused&&controls.enabled&&race.status==='racing'&&audible.finishTime===null,{throttle:input.throttle,camera:graphics?.cameraMode,race});frameCount=(frameCount+1)&1;
   }else {graphics?.render(null,null,dt,now/1000);audio.update(null,false);}
   perfHud.tick(dt*1000,graphics);
   requestAnimationFrame(frame);
