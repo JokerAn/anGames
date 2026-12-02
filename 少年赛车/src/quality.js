@@ -6,16 +6,16 @@
 export const QUALITY_LEVELS = [
   {name:'流畅',pixelRatio:.72,maxPixels:650000,shadows:false,shadowSize:512,particles:18,detail:false,fps:30,post:0,postSamples:0,bloomMips:0,bloomStrength:0},
   {name:'均衡',pixelRatio:1,maxPixels:1250000,shadows:false,shadowSize:512,particles:36,detail:false,fps:60,post:1,postSamples:0,bloomMips:0,bloomStrength:0},
-  {name:'高清',pixelRatio:1.5,maxPixels:2400000,shadows:true,shadowSize:1024,particles:64,detail:true,fps:60,post:2,postSamples:2,bloomMips:4,bloomStrength:.62},
-  {name:'精细',pixelRatio:2,maxPixels:3600000,shadows:true,shadowSize:2048,particles:96,detail:true,fps:60,post:2,postSamples:4,bloomMips:5,bloomStrength:.74},
+  {name:'高清',pixelRatio:2,maxPixels:4200000,shadows:true,shadowSize:1024,particles:64,detail:true,fps:60,post:2,postSamples:2,bloomMips:4,bloomStrength:.62},
+  {name:'精细',pixelRatio:3,maxPixels:6500000,shadows:true,shadowSize:2048,particles:96,detail:true,fps:60,post:2,postSamples:4,bloomMips:5,bloomStrength:.74},
 ];
 export function deviceBudget(nav={}) {
   const cores=Number(nav.hardwareConcurrency)||0,memory=Number(nav.deviceMemory)||0;
   // iOS Safari 不提供 deviceMemory，不能因此把 iPhone 判成中端机。
   const touch=(Number(nav.maxTouchPoints)||0)>0;
-  if(touch&&cores>=6)return {level:2,ceiling:3};
-  if(touch&&cores>=4)return {level:1,ceiling:2};
-  if(touch)return {level:0,ceiling:1};
+  if(touch&&cores>=6)return {level:3,ceiling:3};
+  if(touch&&cores>=4)return {level:2,ceiling:3};
+  if(touch)return {level:1,ceiling:2};
   if((cores>0&&cores<=2)||(memory>0&&memory<=2))return {level:0,ceiling:1};
   if(cores>0&&cores<=4&&memory>0&&memory<=4)return {level:1,ceiling:2};
   // 旗舰机默认直接给到精细档；缺少内存提示时仍保守，交给运行时实测升档。

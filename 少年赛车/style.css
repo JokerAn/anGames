@@ -93,3 +93,9 @@
 .actions .drift-button{grid-area:drift;width:78px;height:62px}
 .actions .item-button{position:absolute;right:0;bottom:calc(100% + 8px);margin:0;width:72px;height:56px}
 @media (max-height:560px) and (orientation:landscape){.actions .brake-button{width:74px;height:74px}.actions .throttle-button{width:84px;height:84px;min-height:84px}.actions .nitro-button,.actions .drift-button{width:68px;height:54px}}
+
+.steer-zone{position:absolute;left:0;bottom:0;width:46vw;height:72vh;pointer-events:auto;touch-action:none;z-index:4}
+.float-stick{position:fixed;width:132px;height:132px;margin:0;border-radius:50%;border:1px solid #b3bcb85f;background:#16202955;box-shadow:inset 0 0 0 14px #111a201c;transform:translate(-50%,-50%);pointer-events:none;z-index:7}
+.float-stick[hidden]{display:none}
+.float-ring{position:absolute;inset:22px;border:1px solid #b3bcb84f;border-radius:50%}
+.float-knob{position:absolute;width:52px;height:52px;left:calc(50% - 26px);top:calc(50% - 26px);border-radius:50%;background:#b9beb8c9;border:1px solid #dddccd90;box-shadow:0 3px 10px #1116}

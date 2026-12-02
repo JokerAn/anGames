@@ -96,7 +96,7 @@ function finishRacePreparation(state){
 function activateRace(state){
   race=state;ghost.begin(race,race.racers.find(r=>r.id===playerId));accumulator=0;hudAccum=0;inputAccum=0;paused=false;lastEvent=0;lastCount='';lastBoosting=false;resultShown=false;gameActive=true;lastStateAt=performance.now();
   $('spectating').hidden=true;
-  $('race-sound').textContent=audio.enabled?'关闭音效':'开启音效';syncCameraLabel();controls.autoThrottle=false;controls.itemPress=0;controls.resetPress=0;controls.enabled=true;controls.reset();$('throttle-button').hidden=false;
+  $('race-sound').textContent=audio.enabled?'关闭音效':'开启音效';syncCameraLabel();controls.autoThrottle=false;controls.itemPress=0;controls.resetPress=0;controls.enabled=true;controls.reset();
 driftScore=createDriftScore();lastDriftTier=0;driftBestKey='junior-racers:drift-best:'+race.trackId;try{driftScore.best=Number(localStorage.getItem(driftBestKey)||0)||0;}catch{}lastCrashEvent=0;
 void mobile.enterRace({onPause:()=>{if(gameActive&&!paused&&!resultShown)showPause();}});
   $('race-screen').classList.toggle('circuit',race.rules!=='arcade');$('race-screen').classList.toggle('timeattack',race.rules==='timeattack');document.querySelector('[data-control="drift"]').setAttribute('aria-label',race.rules==='arcade'?'按住漂移，松开释放出弯加速，快捷键空格':'手刹漂移，快捷键空格');$('hud-track').textContent=getTrack(race.trackId).name;
