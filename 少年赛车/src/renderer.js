@@ -315,7 +315,7 @@ export class RaceRenderer {
     const forced=new URLSearchParams(location.search).get('q');
     this.adaptive=new AdaptiveQuality(navigator,forced===null?undefined:Number(forced));this.quality=this.adaptive.profile;this.container=container;this.mode='garage';this.cameraMode='chase';
     this.renderer=new THREE.WebGLRenderer({antialias:this.adaptive.level>=2,powerPreference:'default',alpha:false});
-    this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.info.autoReset=false;
+    this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.info.autoReset=false;this.renderer.shadowMap.autoUpdate=false;this.renderer.shadowMap.needsUpdate=true;this._shadowFrame=0;this.lastDrawMs=0;
     this.renderer.domElement.setAttribute('aria-label','3D 赛车画面');container.append(this.renderer.domElement);
     this.camera=new THREE.PerspectiveCamera(54,1,.2,850);this.target=new THREE.Vector3();this.look=new THREE.Vector3();this.cameraAim=new THREE.Vector3();this.motionQuery=matchMedia('(prefers-reduced-motion: reduce)');this.cars=new Map();this.effects=new RaceEffects();this.speedFx=new SpeedStreaks(THREE,this.adaptive.level>=2?44:30);this.lastEvent=0;this.lastRender=0;this.renderElapsed=0;this.contextLost=false;this.retainedTextures=new Set();this.sky=null;this.scenery=null;this.outdoorEnv=null;this.post=new PostPipeline(this.renderer,this.quality,THREE);
     this.environment=this.buildEnvironment();this.asphalt=roadMaterial(this.renderer);
@@ -473,7 +473,7 @@ export class RaceRenderer {
       vignette:night?.34:(canyon?.28:.23),
       grain:.032,
       aberration:night?.45:.28,
-      speed:.85,
+      speed:.5,
       sharpen:this.adaptive.level>=2?(this.adaptive.level>=3?.32:.22):0,
       fxaa:this.adaptive.level>=3?.9:this.adaptive.level>=2?.8:0,
     };
@@ -619,7 +619,7 @@ export class RaceRenderer {
     if(this.lastRender&&now-this.lastRender<interval-.6)return;
     const elapsed=this.renderElapsed;this.renderElapsed=0;const frameSeconds=this.lastRender?(now-this.lastRender)/1000:1/60;this.lastRender=now;dt=Math.min(.1,elapsed);const start=performance.now();
     if(this.mode==='garage') {
-      this.garageCar.rotation.y=-.38+Math.sin(time*.12)*.12;this.camera.position.set(6,3.15,7.75);this.camera.lookAt(0,.7,0);this.camera.fov=37;this.camera.updateProjectionMatrix();this.post?.update(dt,{speed01:0,boost01:0,reducedMotion:this.motionQuery.matches});this.renderer.info.reset();if(this.post?.enabled)this.post.render(this.garage,this.camera);else this.renderer.render(this.garage,this.camera);return;
+      this.garageCar.rotation.y=-.38+Math.sin(time*.12)*.12;this.camera.position.set(6,3.15,7.75);this.camera.lookAt(0,.7,0);this.camera.fov=37;this.camera.updateProjectionMatrix();this.post?.update(dt,{speed01:0,boost01:0,reducedMotion:this.motionQuery.matches});this.renderer.shadowMap.needsUpdate=true;this.renderer.info.reset();if(this.post?.enabled)this.post.render(this.garage,this.camera);else this.renderer.render(this.garage,this.camera);return;
     }
     if(!race)return;
     const me=race.racers.find(r=>r.id===playerId)||race.racers[0],t=this.track,carPos=t.sample(me.s,me.x);
@@ -679,9 +679,12 @@ export class RaceRenderer {
     const sunDir=this.sunDir||{x:-.55,y:.62,z:-.56};
     this.sun.position.set(carPos.x+sunDir.x*130,carPos.y+sunDir.y*130,carPos.z+sunDir.z*130);this.sun.target.position.set(carPos.x,carPos.y,carPos.z);
     this.post?.update(dt,{speed01,boost01:reduced?0:(me.boosting||me.overdrive>0||me.driftBoost>0?1:0),reducedMotion:reduced});
+    // 阴影图隔帧重算：静态场景无需每帧重建，车辆阴影滞后一帧肉眼不可见。
+    this._shadowFrame=(this._shadowFrame+1)&1;this.renderer.shadowMap.needsUpdate=this._shadowFrame===0;
     this.renderer.info.reset();
     if(this.post?.enabled)this.post.render(this.world,this.camera);else this.renderer.render(this.world,this.camera);
-    if(this.adaptive.observe(frameSeconds,performance.now()-start))this.applyQuality();
+    this.lastDrawMs=performance.now()-start;
+    if(this.adaptive.observe(frameSeconds,this.lastDrawMs))this.applyQuality();
   }
   get diagnostics(){const body=this.cars.get(this.playerId)?.userData.body;return {ghost:!!this.ghost?.visible,motion:body?{pitch:body.rotation.x,roll:body.rotation.z,heave:body.position.y}:null,quality:this.quality.name,level:this.adaptive.level,pixelRatio:this.pixelRatio,fps:Math.round(this.adaptive.fps),frameMs:Math.round(this.adaptive.frameMs*10)/10,targetFps:this.quality.fps,shadows:this.renderer.shadowMap.enabled,camera:this.cameraMode,cameraPose:{position:{x:this.camera.position.x,y:this.camera.position.y,z:this.camera.position.z},aim:{x:this.cameraAim.x,y:this.cameraAim.y,z:this.cameraAim.z},fov:this.camera.fov,roll:this.cameraRig?.roll||0,distance:this.cameraRig?.distance||0,reverse:!!this.cameraRig?.reverse,snapped:!!this.cameraRig?.snapped},reducedMotion:this.motionQuery.matches,itemVFX:this.effects.diagnostics.itemVFX,lightShow:this.lightShow?.diagnostics||{active:false,arches:0,panels:0,beams:0,phase:0,drawCalls:0},effects:this.effects.diagnostics,speedFx:this.speedFx.diagnostics,post:this.post?.diagnostics||{enabled:false,mode:0},sky:this.sky?{drawCalls:this.sky.drawCalls,night:!!this.sky.preset?.night}:null,scenery:this.scenery?.stats?{draws:this.scenery.stats.draws,triangles:this.scenery.stats.triangles,instances:this.scenery.stats.instances,layers:this.scenery.stats.layers,clearance:this.scenery.stats.clearance}:null,shadowMapSize:this.sun?.shadow?.mapSize?.x||0,calls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,geometries:this.renderer.info.memory.geometries,textures:this.renderer.info.memory.textures,materials:materials.size};}
 }
