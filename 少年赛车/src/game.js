@@ -180,6 +180,7 @@ $('leave-room').onclick=leaveRoom;$('room-dialog').addEventListener('cancel',e=>
 function showPause(){if(!gameActive||resultShown)return;controls.reset();controls.enabled=false;if(mode==='lan')send({type:'input',input:controls.read()});paused=mode==='solo';$('pause-title').textContent=mode==='solo'?'比赛已暂停':'比赛菜单';$('pause-description').textContent=mode==='solo'?'比赛已暂停，准备好再出发。':'联机比赛仍在继续，当前车辆会刹车停车。';$('resume').hidden=false;if(!$('pause-dialog').open)$('pause-dialog').showModal();}
 function resume(){if(!gameActive||mode==='lan'&&!joined)return;$('pause-dialog').close();paused=false;controls.enabled=true;}
 function syncCameraLabel(){const name={chase:'跟车',bonnet:'引擎盖',wide:'广角'}[graphics?.cameraMode]||'跟车';$('camera').textContent=name;$('camera').setAttribute('aria-label',`当前${name}视角，点击或按 C 切换`);}
+$('fullscreen')?.addEventListener('click',()=>{mobile.enterRace().catch(()=>{});toast('已请求全屏，若浏览器拦截请从菜单添加到主屏幕');});
 $('camera').onclick=()=>{graphics.toggleCamera();syncCameraLabel();save();};window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&gameActive&&!e.repeat&&!$('pause-dialog').open)$('camera').click();});$('pause').onclick=showPause;$('resume').onclick=resume;$('pause-dialog').addEventListener('cancel',e=>{e.preventDefault();resume();});
 window.addEventListener('keydown',e=>{if(e.code==='Escape'&&gameActive&&!resultShown){e.preventDefault();$('pause-dialog').open?resume():showPause();}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){audio.update(null,false);if(gameActive){controls.reset();showPause();}}});

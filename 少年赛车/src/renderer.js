@@ -476,7 +476,8 @@ export class RaceRenderer {
       aberration:night?.45:.28,
       speed:.5,
       sharpen:this.adaptive.level>=2?(this.adaptive.level>=3?.32:.22):0,
-      fxaa:this.adaptive.level>=3?.9:this.adaptive.level>=2?.8:0,
+      // 3 倍原生下边缘已是亚像素，再叠 FXAA 只会发软；把锐度留给 3x 本身。
+      fxaa:this.adaptive.level>=3?0:this.adaptive.level>=2?.72:0,
     };
   }
   buildTrack(id,rules='circuit') {
