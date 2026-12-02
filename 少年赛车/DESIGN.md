@@ -78,3 +78,13 @@
 **性能与取舍。** 高清档 bloom 链 +5 draws / +6 textures；世界 kit 高清档 30–39 draws、≤59k tri，低画质自动减量并隐藏 detailGroup；车辆合批、车轮/刹车灯/贴花不再投射阴影，检查点与弯道牌改为共享 atlas 合并绘制，相较初版集成显著降低了 draw calls。移动端 active-play draw calls 约 150–230，高于 technical-art 的 150 starting point，按「6 辆完整车型 + 分层世界 + 后处理」记录为 tradeoff；首次进入主题的一次性着色器编译停顿（本机 headless 实测 1.8–6.5s）为已知未优化项，同主题重赛无开销。
 
 **验收。** 画面证据：`test/artifacts/premium/desktop-race-*.png`、`mobile-race-arcade.png`、`desktop/mobile-garage.png` 与 before 基线；指标：本项目 canvas inspector 的 colorEntropy 5.3–6.8、edgeDensity 0.22–0.37、contrast 162–216（GPU: ANGLE Metal）。玩法回归：全部既有 Node/浏览器专项通过，详见 `test/VALIDATION.md` 与 `artifacts/final-evidence.md`。
+
+
+## 移动端与玩法升级 · 2026-12-02
+
+目标：在不改变驾驶物理、比赛判定和联机协议的前提下，补齐真机体验缺口并增加可量化玩法。
+
+- 新增 src/mobile.js：全屏 / 横屏锁定 / Wake Lock / 旋转自动暂停 / 震动，全部渐进增强，权限被拒不影响比赛。
+- 新增 src/drift-score.js：纯函数计分，漂移按速度累积，松手按档位结算，连击倍率最高 5 倍，碰撞清零，空闲 2.5 秒重置。
+- 难度新增 hard：AI 速度系数 1.05；createRace 同步接受该值，幽灵身份与最佳成绩按难度隔离。
+- PWA：manifest.webmanifest，display standalone，orientation landscape。

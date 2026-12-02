@@ -77,3 +77,6 @@
 .track-art.arcade{background:radial-gradient(ellipse at 50% 90%,#fa5fff38,transparent 65%),linear-gradient(135deg,#15234b,#210e35 70%)}
 .track-option[data-track=arcade]{border-color:#bb72ec55}.track-option[data-track=arcade].active{border-color:#ec9bff;box-shadow:inset 0 0 0 1px #ec9bff22}
 .track-option[data-track=arcade] .track-level{color:#ffb6ee;background:#442354}.item-readout[data-kind=rocket]>strong{color:#ffc176}.item-readout[data-kind=frost]>strong{color:#9deaff}
+
+#drift-score{display:block;font-family:ui-monospace,monospace;font-size:9px;letter-spacing:.6px;color:var(--mint);margin-top:3px}
+@media(max-width:700px) and (orientation:portrait){#drift-score{font-size:8px}}

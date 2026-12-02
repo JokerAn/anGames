@@ -9,7 +9,7 @@ import {createRace, cleanChoice, cleanInput, stepRace, snapshot} from './src/sim
 import {TRACKS} from './src/tracks.js';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const RACE_PREPARATION_TIMEOUT=20_000;
-const MIME = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json; charset=utf-8'};
+const MIME = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8'};
 export function createGameServer() {
   const rooms = new Map(), clients = new Map();
   const server = http.createServer(async (req,res) => {
@@ -17,7 +17,7 @@ export function createGameServer() {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
       if (pathname === '/api/info') {res.writeHead(200, {'Content-Type': MIME['.json']}); res.end(JSON.stringify({version:'3.1',driving:'manual',addresses: Object.values(os.networkInterfaces()).flat().filter(a=>a.family==='IPv4'&&!a.internal).map(a=>a.address)})); return;}
       const requested = pathname === '/' ? 'index.html' : pathname.slice(1);
-      const allow = requested === 'index.html' || requested === 'style.css' || requested === 'icon.svg' || /^src\/[a-z-]+\.js$/.test(requested) || /^vendor\/three\.(module|core)\.js$/.test(requested);
+      const allow = requested === 'index.html' || requested === 'style.css' || requested === 'icon.svg' || requested === 'manifest.webmanifest' || /^src\/[a-z-]+\.js$/.test(requested) || /^vendor\/three\.(module|core)\.js$/.test(requested);
       if (!allow) {res.writeHead(404); res.end('Not found'); return;}
       const file = requested.startsWith('vendor/') ? path.join(ROOT,'node_modules/three/build',path.basename(requested)) : path.join(ROOT,requested);
       const data = await readFile(file);

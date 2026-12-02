@@ -1,0 +1,14 @@
+{
+  "name": "少年赛车 · 手动竞速",
+  "short_name": "少年赛车",
+  "description": "Three.js 手动驾驶竞速：赛道竞速、道具竞速、时间挑战与漂移连击。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#141719",
+  "theme_color": "#141719",
+  "icons": [
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

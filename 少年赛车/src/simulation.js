@@ -21,7 +21,7 @@ export function createRace(options = {}) {
     const player = humans[i], choice = cleanChoice(player || {name: BOT_NAMES[i], car: CARS[i%3].id, engine: ENGINES[i%3].id});
     return {...choice, id: player?.id || `bot-${i}`, bot: !player, slot: i, s: -12 - Math.floor(i/2)*7, x: i%2 ? 2.5 : -2.5, v: 0, vx: 0, headingError:0, steerAngle:0, acceleration:0, rpm:900, gear:1, gripUsage:0, braking:false, nitro: 55, boost: 0, overdrive:0, frozen:0, slow: 0, shield: 0, hit: 0, impactCooldown: 0, resetGrace:0,lastResetPress:0,cleanSectors:0,draftTime:0,drafting:false,collisions:0,driftCharge: 0, driftTier:0, driftDirection:0, driftBoost:0, drifting: false, item: null, itemHeld: false, lastItemPress: 0, itemSeq: 0, nextItemUse:0, finishTime: null, lap: 1, rank: i+1, input: cleanInput(), boostContacts: {}, cooldowns: {}, pickupCooldowns: {}, lapStart: 0, bestLap: null};
   });
-  const track=getTrack(trackId),race={version:'3.1',trackId,rules:['arcade','timeattack'].includes(options.rules)?options.rules:'circuit',laps:options.laps===3?3:2,difficulty:options.difficulty==='easy'?'easy':'normal',time:-3.5,status:'countdown',racers,traps:[],events:[],eventSeq:0,finishOrder:[],elapsedAfterWinner:0,timeLimit:Math.min(300,Math.max(100,track.length*(options.laps===3?3:2)/20+30))};
+  const track=getTrack(trackId),race={version:'3.1',trackId,rules:['arcade','timeattack'].includes(options.rules)?options.rules:'circuit',laps:options.laps===3?3:2,difficulty:['easy','hard'].includes(options.difficulty)?options.difficulty:'normal',time:-3.5,status:'countdown',racers,traps:[],events:[],eventSeq:0,finishOrder:[],elapsedAfterWinner:0,timeLimit:Math.min(300,Math.max(100,track.length*(options.laps===3?3:2)/20+30))};
   initRaceRules(race,track);for(const racer of racers)syncVehiclePose(racer,track);return race;
 }
 function event(race,racer,type,text,extra={}){race.events.push({...extra,id:++race.eventSeq,racer:racer.id,type,text,time:extra.time??race.time});}
@@ -83,7 +83,7 @@ export function stepRace(race, dt) {
     r.nitro = clamp(r.nitro + (nitroOn ? -26 / engine.nitro : input.nitro||r.v<12||r.offRoad ? 0 : 1.2) * dt, 0, 100);
     const boosted = !input.brake && (nitroOn || r.boost > 0 || r.driftBoost > 0 || r.overdrive > 0);
     r.boosting = boosted;
-    const diffMult=r.bot?(race.difficulty==='easy'?.72:race.rules==='circuit'?.97:.86)+r.slot*.004:1;
+    const diffMult=r.bot?(race.difficulty==='easy'?.72:race.difficulty==='hard'?1.05:race.rules==='circuit'?.97:.86)+r.slot*.004:1;
     const baseMaxSpeed=60*car.speed*engine.speed*(r.frozen>0?.38:r.slow>0?.51:1)*diffMult;
     const maxSpeed=baseMaxSpeed*(boosted?(r.overdrive>0?1.44:1.26):1);
     const oldX=r.x,oldS=r.s;
