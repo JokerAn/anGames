@@ -100,11 +100,15 @@ export function stepVehicle(r,input,track,dt,options={}){
   if(Math.abs(pose.x)>edge){
     const sign=Math.sign(pose.x),p=track.sample(pose.s,sign*edge);r.worldX=p.x;r.worldZ=p.z;
     const outward=(worldVX*p.nx+worldVZ*p.nz)*sign;
+    const firstHit=(r.impactCooldown||0)<=0;
     if(outward>0){
-      const vx=worldVX-p.nx*sign*outward*1.08,vz=worldVZ-p.nz*sign*outward*1.08,loss=Math.exp(-dt*12);
-      r.forwardSpeed=(vx*sx+vz*sz)*loss;r.sideSpeed=(vx*sz-vz*sx)*loss;
-      if((r.impactCooldown||0)<=0){r.impactThisStep=true;r.collisions=(r.collisions||0)+1;}
+      const bounce=firstHit?1.3:1.0,vx=worldVX-p.nx*sign*outward*bounce,vz=worldVZ-p.nz*sign*outward*bounce,loss=Math.exp(-dt*26);
+      r.forwardSpeed=(vx*sx+vz*sz)*loss*(firstHit?.62:.9);r.sideSpeed=(vx*sz-vz*sx)*loss;
+      if(firstHit){r.impactThisStep=true;r.collisions=(r.collisions||0)+1;}
     }
+    // 贴墙不再免费顺弯滑行：持续摩擦并轻微内推，必须自己打方向才能出弯。
+    r.forwardSpeed*=Math.exp(-dt*(firstHit?0:4.5));
+    r.worldX-=p.nx*sign*.12;r.worldZ-=p.nz*sign*.12;
     pose=projectTrack(track,r.worldX,r.worldZ,pose.s);relative=wrap(r.heading-pose.yaw);
   }
   r.s=pose.s;r.x=pose.x;r.headingError=relative;
