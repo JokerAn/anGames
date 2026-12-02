@@ -7,7 +7,7 @@ export const QUALITY_LEVELS = [
   {name:'流畅',pixelRatio:.72,maxPixels:650000,shadows:false,shadowSize:512,particles:18,detail:false,fps:30,post:0,postSamples:0,bloomMips:0,bloomStrength:0},
   {name:'均衡',pixelRatio:1,maxPixels:1250000,shadows:false,shadowSize:512,particles:36,detail:false,fps:60,post:1,postSamples:0,bloomMips:0,bloomStrength:0},
   {name:'高清',pixelRatio:2,maxPixels:4200000,shadows:true,shadowSize:1024,particles:64,detail:true,fps:60,post:2,postSamples:0,bloomMips:4,bloomStrength:.62,sharpen:.22},
-  {name:'精细',pixelRatio:3,maxPixels:5200000,shadows:true,shadowSize:1536,particles:96,detail:true,fps:60,post:2,postSamples:0,bloomMips:5,bloomStrength:.7,sharpen:.32},
+  {name:'精细',pixelRatio:3,maxPixels:5200000,shadows:true,shadowSize:1024,particles:72,detail:true,fps:60,post:2,postSamples:0,bloomMips:4,bloomStrength:.72,sharpen:.3},
 ];
 export function deviceBudget(nav={}) {
   const cores=Number(nav.hardwareConcurrency)||0,memory=Number(nav.deviceMemory)||0;
