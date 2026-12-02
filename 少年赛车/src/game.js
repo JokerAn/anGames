@@ -11,9 +11,11 @@ import {createDriftScore, stepDriftScore, formatScore} from './drift-score.js';
 import {createMobileShell} from './mobile.js';
 import {bus} from './events.js';
 import {itemPreview} from './items.js';
+import {PerfHud} from './perf-hud.js';
 const $=id=>document.getElementById(id);
 const controls=new Controls(),audio=new AudioEngine(),ghost=new GhostRecorder();let ghostEnabled=true;
-const mobile=createMobileShell();let driftScore=createDriftScore(),driftBestKey='',lastCrashEvent=0,lastDriftTier=0;
+const mobile=createMobileShell();
+const perfHud=new PerfHud({enabled:new URLSearchParams(location.search).has('perf')});let driftScore=createDriftScore(),driftBestKey='',lastCrashEvent=0,lastDriftTier=0;
 bus.on('drift:tier',({tier})=>{if(tier>=2)mobile.vibrate(tier===3?[18,30,18]:14);});
 const raceHud=new RaceHud({onReset:()=>controls.requestReset(),onRestart:()=>{if(mode==='solo'&&gameActive)startSolo();else toast('联机比赛请返回房间后重新准备');},onGhost:()=>{ghostEnabled=!ghostEnabled;save();updateHudGhost();}});
 let graphics, mode='solo',race=null,playerId='local',paused=false,ws=null,lobby=null,joined=false,lastStateAt=0,lastEvent=0,lastCount='',resultShown=false,gameActive=false;
@@ -244,7 +246,7 @@ window.addEventListener('popstate',()=>{if(gameActive||racePreparation){backToGa
 
 let prev=performance.now(),accumulator=0,hudAccum=0,inputAccum=0,lastBoosting=false,screenshotFrozen=false;
 function frame(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
-  if(racePreparation){requestAnimationFrame(frame);return;}
+  if(racePreparation){perfHud.tick(dt*1000,graphics);requestAnimationFrame(frame);return;}
   if(race&&gameActive){
     const input=controls.read();
     if(mode==='solo'&&!paused&&!screenshotFrozen){race.racers.find(r=>r.id===playerId).input=input;accumulator+=dt;while(accumulator>=1/60){stepRace(race,1/60);ghost.sample(race,race.racers.find(r=>r.id===playerId));accumulator-=1/60;}}
@@ -256,6 +258,7 @@ function frame(now){const dt=Math.min(.1,(now-prev)/1000);prev=now;
     if(!paused){graphics?.setGhost(ghostEnabled&&race.rules==='timeattack'&&race.status==='racing'&&!resultShown?ghost.playback(race.time):null,race.racers.find(r=>r.id===playerId).car);graphics?.render(display,playerId,dt,now/1000);}
     hudAccum+=dt;if(hudAccum>.08){updateHUD();hudAccum=0;}const audible=race.racers.find(r=>r.id===playerId);audio.update(audible,!paused&&controls.enabled&&race.status==='racing'&&audible.finishTime===null,{throttle:input.throttle,camera:graphics?.cameraMode,race});
   }else {graphics?.render(null,null,dt,now/1000);audio.update(null,false);}
+  perfHud.tick(dt*1000,graphics);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

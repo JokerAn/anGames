@@ -314,12 +314,14 @@ export class RaceRenderer {
   constructor(container) {
     this.adaptive=new AdaptiveQuality(navigator);this.quality=this.adaptive.profile;this.container=container;this.mode='garage';this.cameraMode='chase';
     this.renderer=new THREE.WebGLRenderer({antialias:this.adaptive.level>=2,powerPreference:'default',alpha:false});
-    this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;this.renderer.shadowMap.type=THREE.PCFShadowMap;this.renderer.info.autoReset=false;
+    this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.info.autoReset=false;
     this.renderer.domElement.setAttribute('aria-label','3D 赛车画面');container.append(this.renderer.domElement);
     this.camera=new THREE.PerspectiveCamera(54,1,.2,850);this.target=new THREE.Vector3();this.look=new THREE.Vector3();this.cameraAim=new THREE.Vector3();this.motionQuery=matchMedia('(prefers-reduced-motion: reduce)');this.cars=new Map();this.effects=new RaceEffects();this.speedFx=new SpeedStreaks(THREE,this.adaptive.level>=2?44:30);this.lastEvent=0;this.lastRender=0;this.renderElapsed=0;this.contextLost=false;this.retainedTextures=new Set();this.sky=null;this.scenery=null;this.outdoorEnv=null;this.post=new PostPipeline(this.renderer,this.quality,THREE);
     this.environment=this.buildEnvironment();this.asphalt=roadMaterial(this.renderer);
     this.garage=this.buildGarage();this.garageCar=makeCar('comet');this.garage.add(this.garageCar);
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(container);this.applyQuality();
+    window.visualViewport?.addEventListener('resize',()=>this.resize());
+    window.addEventListener('orientationchange',()=>setTimeout(()=>this.resize(),260));
     document.addEventListener('visibilitychange',()=>{this.adaptive.reset();this.lastRender=0;this.renderElapsed=0;});
     this.renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();this.contextLost=true;this.releaseContextResources();document.dispatchEvent(new CustomEvent('graphics-lost'));});
     this.renderer.domElement.addEventListener('webglcontextrestored',()=>{this.contextLost=false;this.environment=this.buildEnvironment();this.garage.environment=this.environment;this.post?.dispose();this.post=new PostPipeline(this.renderer,this.quality,THREE);this.resize();if(this.world&&this.track){this.world.environment=this.buildOutdoorEnvironment(this.track);this.sky=this.buildSky(this.track);}this.adaptive.reset();this.lastRender=0;this.applyQuality();this.cameraReady=false;document.dispatchEvent(new CustomEvent('graphics-restored'));});
