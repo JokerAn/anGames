@@ -226,7 +226,7 @@ function roadMaterial(renderer) {
     // Aggregate speckle shared by the colour map and the derived normal map.
     let grit=531;const random=()=>{grit=(Math.imul(grit,1664525)+1013904223)>>>0;return grit/4294967296;};
     for(let i=0;i<5200;i++){const v=random()>.5?205:75;hctx.fillStyle=`rgba(${v},${v},${v},.45)`;hctx.fillRect(random()*size,random()*size,1+random()*2,1+random()*2);}
-    const map=new THREE.CanvasTexture(height);map.wrapS=map.wrapT=THREE.RepeatWrapping;map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    const map=new THREE.CanvasTexture(height);map.wrapS=map.wrapT=THREE.RepeatWrapping;map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
     // Normal map from a blurred height field gives the aggregate surface a read
     // under the moving sun instead of a flat grey slab.
     const normals=document.createElement('canvas');normals.width=normals.height=size;const nctx=normals.getContext('2d'),nImage=nctx.createImageData(size,size),raw=hImage.data;
@@ -469,6 +469,7 @@ export class RaceRenderer {
       grain:.032,
       aberration:night?.45:.28,
       speed:.85,
+      sharpen:this.adaptive.level>=2?(this.adaptive.level>=3?.32:.22):0,
     };
   }
   buildTrack(id,rules='circuit') {

@@ -774,7 +774,7 @@ function drawSignPanel(ctx, x, y, w, h, spec = {}) {
 class SurfaceTextureLibrary {
   constructor(THREE, options = {}) {
     this.THREE = THREE;
-    this.anisotropy = Math.max(1, Math.min(16, options.anisotropy || 8));
+    this.anisotropy = Math.max(1, Math.min(16, options.anisotropy || 16));
     this.textures = new Map();
     this.atlases = new Map();
     this.signHeaders = 0;

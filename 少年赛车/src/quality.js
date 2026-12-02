@@ -6,14 +6,16 @@
 export const QUALITY_LEVELS = [
   {name:'流畅',pixelRatio:.72,maxPixels:650000,shadows:false,shadowSize:512,particles:18,detail:false,fps:30,post:0,postSamples:0,bloomMips:0,bloomStrength:0},
   {name:'均衡',pixelRatio:1,maxPixels:1250000,shadows:false,shadowSize:512,particles:36,detail:false,fps:60,post:1,postSamples:0,bloomMips:0,bloomStrength:0},
-  {name:'高清',pixelRatio:2,maxPixels:4200000,shadows:true,shadowSize:1024,particles:64,detail:true,fps:60,post:2,postSamples:2,bloomMips:4,bloomStrength:.62},
-  {name:'精细',pixelRatio:3,maxPixels:6500000,shadows:true,shadowSize:2048,particles:96,detail:true,fps:60,post:2,postSamples:4,bloomMips:5,bloomStrength:.74},
+  {name:'高清',pixelRatio:2,maxPixels:4200000,shadows:true,shadowSize:1024,particles:64,detail:true,fps:60,post:2,postSamples:0,bloomMips:4,bloomStrength:.62,sharpen:.22},
+  {name:'精细',pixelRatio:3,maxPixels:5200000,shadows:true,shadowSize:1536,particles:96,detail:true,fps:60,post:2,postSamples:0,bloomMips:5,bloomStrength:.7,sharpen:.32},
 ];
 export function deviceBudget(nav={}) {
   const cores=Number(nav.hardwareConcurrency)||0,memory=Number(nav.deviceMemory)||0;
   // iOS Safari 不提供 deviceMemory，不能因此把 iPhone 判成中端机。
   const touch=(Number(nav.maxTouchPoints)||0)>0;
-  if(touch&&cores>=6)return {level:3,ceiling:3};
+  const dpr=Number(nav.devicePixelRatio)||1;
+  // 旗舰触屏：按原生分辨率固定精细档，运行期不再降档（用户明确要求顶配不降级）。
+  if(touch&&(cores>=6||dpr>=2.5))return {level:3,ceiling:3,pinned:true};
   if(touch&&cores>=4)return {level:2,ceiling:3};
   if(touch)return {level:1,ceiling:2};
   if((cores>0&&cores<=2)||(memory>0&&memory<=2))return {level:0,ceiling:1};
@@ -29,7 +31,7 @@ export function renderRatio(level,width,height,dpr=1) {
 }
 export class AdaptiveQuality {
   constructor(nav={}) {
-    const budget=deviceBudget(nav);this.level=budget.level;this.ceiling=budget.ceiling;
+    const budget=deviceBudget(nav);this.level=budget.level;this.ceiling=budget.ceiling;this.pinned=!!budget.pinned;
     this.reset();this.fps=0;this.frameMs=0;
   }
   get profile(){return QUALITY_LEVELS[this.level];}
@@ -46,7 +48,8 @@ export class AdaptiveQuality {
     const fast=this.frameMs<budget*1.09&&cost<10;
     this.slow=slow?this.slow+this.elapsed:0;this.fast=fast?this.fast+this.elapsed:0;
     this.elapsed=0;this.frames=0;this.cost=0;
-    const next=this.slow>=4?Math.max(0,this.level-1):this.fast>=12?Math.min(this.ceiling,this.level+1):this.level;
+    // pinned：只测帧率用于显示，永不因掉帧降档。
+    const next=this.pinned?this.level:this.slow>=4?Math.max(0,this.level-1):this.fast>=12?Math.min(this.ceiling,this.level+1):this.level;
     if(next===this.level)return false;
     this.level=next;this.reset();return true;
   }

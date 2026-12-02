@@ -24,6 +24,7 @@ const DEFAULT_STYLE = {
   grain: 0.04,
   aberration: 0.35,
   speed: 0.5,       // radial-blur gain fed by update()'s speed01/boost01
+  sharpen: 0.18,    // unsharp mask on the HDR scene, counters post/bloom softness
 };
 
 const STYLE_RANGES = {
@@ -38,6 +39,7 @@ const STYLE_RANGES = {
   grain: [0, 0.3],
   aberration: [0, 1],
   speed: [0, 1],
+  sharpen: [0, 1],
 };
 
 const STYLE_KEYS = Object.keys(STYLE_RANGES);
@@ -131,6 +133,7 @@ uniform float uTemperature;
 uniform float uVignette;
 uniform float uGrain;
 uniform float uAberration;
+uniform float uSharpen;
 uniform float uSpeed;
 uniform float uTime;
 uniform float uAspect;
@@ -179,6 +182,16 @@ void main() {
     texture2D(uScene, uv).g,
     texture2D(uScene, uv - ab).b
   );
+
+  // Unsharp mask restores micro-detail the HDR target + bloom soften.
+  if (uSharpen > 0.001) {
+    vec2 st = 1.0 / max(uResolution, vec2(1.0));
+    vec3 around = texture2D(uScene, uv + vec2(st.x, 0.0)).rgb
+                + texture2D(uScene, uv - vec2(st.x, 0.0)).rgb
+                + texture2D(uScene, uv + vec2(0.0, st.y)).rgb
+                + texture2D(uScene, uv - vec2(0.0, st.y)).rgb;
+    color += (color - around * 0.25) * uSharpen;
+  }
 
   // Speed radial blur: 4 taps toward the frame center, zeroed by reduced
   // motion or low speed so the edges stay crisp while cruising.
@@ -557,6 +570,7 @@ export class PostPipeline {
     const style = this._style;
     const uniforms = this._compositeMaterial.uniforms;
     uniforms.uExposure.value = style.exposure;
+    if (uniforms.uSharpen) uniforms.uSharpen.value = style.sharpen;
     uniforms.uSaturation.value = style.saturation;
     uniforms.uContrast.value = style.contrast;
     uniforms.uTemperature.value = style.temperature;

@@ -190,7 +190,7 @@ class SceneryBuilder {
     this.density = this.detail ? 1 : .6;
     this.reducedMotion = !!options.reducedMotion;
     this.theme = track.id;
-    this.lib = getSurfaceTextures(THREE, {anisotropy: options.anisotropy || 8});
+    this.lib = getSurfaceTextures(THREE, {anisotropy: options.anisotropy || 16});
     this.random = mulberry32(hashString(`scenery:${track.id}`));
     this.time = 0;
     this.timeUniform = {value: 0};
