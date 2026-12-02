@@ -16,7 +16,7 @@ export const TRACKS = [
 ];
 export const ROAD_HALF = 9;
 // Arcade steering gives a larger mechanical lock, with a finite speed taper.
-export const steeringLimit = speed => {const v=Number.isFinite(speed)?Math.abs(speed):0;return .84/(1+.02*v+.0004*v*v);};
+export const steeringLimit = speed => {const v=Number.isFinite(speed)?Math.abs(speed):0;return .88/(1+.017*v+.00032*v*v);};
 // The rendered crate and pickup sweep share dimensions; extra reach includes the car body.
 export const PICKUP_BOX = {size: 1.5, halfWidth: 2.25, halfLength: 3.2, respawnSeconds: 3};
 // Shared by the rendered pad and swept vehicle contact, including mirrors/bumper.

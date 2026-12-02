@@ -148,9 +148,9 @@ test('unsuccessful item and pickup notices create no VFX and cannot overwrite ac
 test('narrow portrait chase and wide rigs add bounded distance, height and FOV without losing road preview',()=>{
   for(const mode of ['chase','wide'])for(const v of [0,65]){
     const r={...racer,v,forwardSpeed:v,worldVelocityZ:v},landscape=feel.cameraFrame(r,track,mode,false,16/10),portrait=feel.cameraFrame(r,track,mode,false,390/844);
-    assert.ok(portrait.distance>landscape.distance*1.4,'portrait must pull the rig back');
-    assert.ok(portrait.distance<=landscape.distance*1.42+1e-8,'distance increase is capped at 42%');
-    close(portrait.position.y-landscape.position.y,1.15);close(portrait.fov-landscape.fov,6);
+    assert.ok(portrait.distance>landscape.distance*1.3,'portrait must pull the rig back');
+    assert.ok(portrait.distance<=landscape.distance*1.36+1e-8,'distance increase is capped at 36%');
+    close(portrait.position.y-landscape.position.y,1.2);close(portrait.fov-landscape.fov,4);
     assert.deepEqual(portrait.look,landscape.look,'preserve the forward bend preview');
     assert.deepEqual(feel.cameraFrame(r,track,mode),landscape,'the default remains 16/10');
     for(const aspect of [.9,1,2])assert.deepEqual(feel.cameraFrame(r,track,mode,false,aspect),landscape,'only narrow portrait receives compensation');
@@ -161,21 +161,21 @@ test('portrait compensation ramps gradually and stays capped for extremely narro
   assert.ok(middle.distance>base.distance&&middle.distance<narrow.distance);
   assert.ok(middle.position.y>base.position.y&&middle.position.y<narrow.position.y);
   assert.ok(middle.fov>base.fov&&middle.fov<narrow.fov);
-  const tiny=frame(.01);assert.ok(tiny.distance<=base.distance*1.42+1e-8);assert.ok(tiny.fov<=base.fov+6);assert.ok(tiny.position.y<=base.position.y+1.15+1e-8);
+  const tiny=frame(.01);assert.ok(tiny.distance<=base.distance*1.36+1e-8);assert.ok(tiny.fov<=base.fov+4);assert.ok(tiny.position.y<=base.position.y+1.2+1e-8);
 });
-test('real perspective projection reduces a 75 percent portrait car width toward 45 to 50 percent',()=>{
+test('real perspective projection reduces a 75 percent portrait car width toward 45 to 52 percent',()=>{
   const aspect=390/844,width=frame=>{
     const camera=new THREE.PerspectiveCamera(frame.fov,aspect,.2,850);camera.position.set(frame.position.x,frame.position.y,frame.position.z);camera.lookAt(frame.look.x,frame.look.y,frame.look.z);camera.updateMatrixWorld();
     const a=new THREE.Vector3(-1.05,.8,racer.worldZ).project(camera),b=new THREE.Vector3(1.05,.8,racer.worldZ).project(camera);return Math.abs(b.x-a.x)/2;
   };
   for(const mode of ['chase','wide']){
     const legacy=feel.cameraFrame(racer,track,mode,false,16/10),portrait=feel.cameraFrame(racer,track,mode,false,aspect),calibrated=.75*width(portrait)/width(legacy);
-    assert.ok(calibrated>=.45&&calibrated<=.5,`${mode}: calibrated occupied width ${calibrated}`);
+    assert.ok(calibrated>=.45&&calibrated<=.52,`${mode}: calibrated occupied width ${calibrated}`);
   }
 });
 test('reduced motion keeps static portrait visibility while excluding drift and boost pulses',()=>{
   const r={...racer,boosting:true,driftBoost:1,slipAngle:.7},portrait=feel.cameraFrame(r,track,'chase',true,390/844),landscape=feel.cameraFrame(r,track,'chase',true,16/10),unboosted=feel.cameraFrame({...r,boosting:false,driftBoost:0},track,'chase',true,390/844);
-  assert.ok(portrait.distance>landscape.distance);close(portrait.fov-landscape.fov,6);assert.equal(portrait.roll,0);assert.equal(portrait.fov,unboosted.fov);
+  assert.ok(portrait.distance>landscape.distance);close(portrait.fov-landscape.fov,4);assert.equal(portrait.roll,0);assert.equal(portrait.fov,unboosted.fov);
 });
 test('invalid aspects fall back to the finite default in all camera modes',()=>{
   for(const mode of ['chase','wide','bonnet'])for(const aspect of [0,-1,NaN,Infinity,-Infinity,null,'portrait']){

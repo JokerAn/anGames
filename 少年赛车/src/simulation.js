@@ -4,6 +4,8 @@ import {initRaceRules,updateRaceRules,resetRaceRacer} from './race-rules.js';
 import {stepDrift,clearDrift} from './drift.js';
 import {activateItem,awardItem,botItemIntent} from './items.js';
 export {ITEMS} from './items.js';
+// 全员统一降速，保留相对强弱，只给玩家更多反应时间。
+const SIM_SPEED_SCALE = .8;
 const BOT_NAMES = ['林越', '陈驰', '周远', '沈锋', '陆衡', '江川'];
 export function cleanInput(input = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) input = {throttle:false,brake:true,park:true};

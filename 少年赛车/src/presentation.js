@@ -33,7 +33,7 @@ export function cameraFrame(racer,track,mode='chase',reduced=false,aspect=16/10)
   // below aspect .9, capped at .5 and narrower; render-time damping handles resize.
   const viewportAspect=Number.isFinite(aspect)&&aspect>0?aspect:16/10;
   const portrait=bonnet?0:clamp((.9-viewportAspect)/.4,0,1);
-  const distance=bonnet?0:((wide?13:9)+speed*(wide?3.2:2.2))*(1+portrait*.42),height=(wide?4.8:3.05)+speed*(wide?.8:.4)+portrait*1.15;
+  const distance=bonnet?0:((wide?14.5:10)+speed*(wide?3.3:2.3))*(1+portrait*.36),height=(wide?5:3.2)+speed*(wide?.8:.4)+portrait*1.2;
   const base={anchor:p,mode:bonnet?'bonnet':wide?'wide':'chase',reverse,reduced,resetToken:finite(racer.lastResetPress),distance,roll:0};
   if(bonnet)return {...base,position:{x:p.x+sx*1.18,y:p.y+1.19+grade*sign*1.18,z:p.z+sz*1.18},look:{x:p.x+sx*32,y:p.y+1.19+grade*sign*32,z:p.z+sz*32},fov:66};
   // A rail-safe track projection, translated by the true world offset. The
@@ -44,7 +44,7 @@ export function cameraFrame(racer,track,mode='chase',reduced=false,aspect=16/10)
   const dx=p.x-roadPose.x,dz=p.z-roadPose.z,boost=!reduced&&(racer.boosting||finite(racer.driftBoost)>0);
   return {...base,position:{x:behind.x+dx,y:Math.max(behind.y+1.35,p.y+height-grade*sign*distance*.65),z:behind.z+dz},
     look:{x:(p.x+sx*6)*(1-preview)+(road.x+dx)*preview,y:p.y+1.05+grade*sign*5,z:(p.z+sz*6)*(1-preview)+(road.z+dz)*preview},
-    fov:(wide?58:53)+speed*(wide?6:7)+portrait*6+(boost?2.5:0),roll:reduced?0:clamp(-finite(racer.slipAngle)*.027,-.025,.025)};
+    fov:(wide?61:57)+speed*(wide?5:6)+portrait*4+(boost?2.5:0),roll:reduced?0:clamp(-finite(racer.slipAngle)*.027,-.025,.025)};
 }
 // Shared by the renderer and CPU tests. Teleports/rescues clear the whole rig
 // before car interpolation, so neither car nor camera flies across the course.
