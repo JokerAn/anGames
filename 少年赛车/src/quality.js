@@ -14,8 +14,10 @@ export function deviceBudget(nav={}) {
   // iOS Safari 不提供 deviceMemory，不能因此把 iPhone 判成中端机。
   const touch=(Number(nav.maxTouchPoints)||0)>0;
   const dpr=Number(nav.devicePixelRatio)||1;
+  // 微信/WKWebView 可能把 devicePixelRatio 报成 2，光看内核和 DPR 会把 iPhone 误判成中端机。
+  const ua=String(nav.userAgent||''),ios=/iPhone|iPad|iPod/i.test(ua);
   // 旗舰触屏：按原生分辨率固定精细档，运行期不再降档（用户明确要求顶配不降级）。
-  if(touch&&(cores>=6||dpr>=2.5))return {level:3,ceiling:3,pinned:true};
+  if(touch&&(ios||cores>=6||dpr>=2.5))return {level:3,ceiling:3,pinned:true};
   if(touch&&cores>=4)return {level:2,ceiling:3};
   if(touch)return {level:1,ceiling:2};
   if((cores>0&&cores<=2)||(memory>0&&memory<=2))return {level:0,ceiling:1};
@@ -30,8 +32,10 @@ export function renderRatio(level,width,height,dpr=1) {
   return Math.min(dpr||1,p.pixelRatio,Math.sqrt(p.maxPixels/Math.max(1,width*height)));
 }
 export class AdaptiveQuality {
-  constructor(nav={}) {
+  constructor(nav={},forced=undefined) {
     const budget=deviceBudget(nav);this.level=budget.level;this.ceiling=budget.ceiling;this.pinned=!!budget.pinned;
+    // ?q=0..3 手动锁档，用于真机测出各档的真实帧率（也方便弱机用户自救）。
+    if(Number.isInteger(forced)&&forced>=0&&forced<QUALITY_LEVELS.length){this.level=forced;this.ceiling=forced;this.pinned=true;}
     this.reset();this.fps=0;this.frameMs=0;
   }
   get profile(){return QUALITY_LEVELS[this.level];}

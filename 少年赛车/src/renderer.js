@@ -312,7 +312,8 @@ function instance(geo,material,count,place) {
 }
 export class RaceRenderer {
   constructor(container) {
-    this.adaptive=new AdaptiveQuality(navigator);this.quality=this.adaptive.profile;this.container=container;this.mode='garage';this.cameraMode='chase';
+    const forced=new URLSearchParams(location.search).get('q');
+    this.adaptive=new AdaptiveQuality(navigator,forced===null?undefined:Number(forced));this.quality=this.adaptive.profile;this.container=container;this.mode='garage';this.cameraMode='chase';
     this.renderer=new THREE.WebGLRenderer({antialias:this.adaptive.level>=2,powerPreference:'default',alpha:false});
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.info.autoReset=false;
     this.renderer.domElement.setAttribute('aria-label','3D 赛车画面');container.append(this.renderer.domElement);
