@@ -1,6 +1,6 @@
 // Independent world-space vehicle motion. Track geometry measures progress and
 // contacts; it never supplies a steering command for a human driver.
-import {CARS,ENGINES,ROAD_HALF,steeringLimit,clamp,mod,shortDistance} from './tracks.js';
+import {CARS,ENGINES,ROAD_HALF,SPEED_SCALE,steeringLimit,clamp,mod,shortDistance} from './tracks.js';
 export const GUARDRAIL_OFFSET=ROAD_HALF+4.5;
 export const VEHICLE_GRIP=21.5;
 const TAU=Math.PI*2,wrap=a=>mod(a+Math.PI,TAU)-Math.PI;
@@ -127,7 +127,7 @@ export function driverInput(race,r,track){
   const ahead=Math.max(9,r.v*.45),curve=track.curvature(r.s+ahead*.6),desiredHeading=track.sample(r.s+ahead).yaw+Math.atan2(target-r.x,ahead);
   const heading=r.heading??track.sample(r.s).yaw+(r.headingError||0),desiredRate=curve*r.v+wrap(desiredHeading-heading)*2.2;
   const steer=clamp(Math.atan(2.8*desiredRate/Math.max(5,r.v))/steeringLimit(r.v),-1,1);
-  let limit=easy?46:60;
+  let limit=(easy?46:60)*SPEED_SCALE;
   for(const distance of [8,22,42,65,95]){const curvature=Math.abs(track.curvature(r.s+distance)),corner=Math.sqrt((easy?8.5:11)*car.grip/Math.max(.001,curvature));limit=Math.min(limit,Math.sqrt(corner*corner+2*22*Math.max(0,distance-12)));}
   const brake=r.v>limit+.7;
   return {steer,throttle:!brake&&r.v<limit+1,brake,drift:false,nitro:!brake&&Math.abs(curve)<.003&&r.v>28&&r.nitro>30&&Math.abs(r.headingError||0)<.08};

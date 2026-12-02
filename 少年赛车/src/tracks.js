@@ -15,6 +15,8 @@ export const TRACKS = [
   {id:'arcade',name:'霓虹游乐场',tag:'NEON PLAYGROUND',desc:'穿越光环隧道、追逐灯海与火箭补给，体验电玩城夜赛',difficulty:'街机',color:'#ed6bff',sky:'#100722',ground:'#171128',road:'#1b1630',radius:[205,118],wave:20,hills:3.5,theme:'arcade',night:true,lightShow:true},
 ];
 export const ROAD_HALF = 9;
+// 全员统一降速系数：玩家与 AI 同乘，只改变节奏，不改变相对强弱。
+export const SPEED_SCALE = .8;
 // Arcade steering gives a larger mechanical lock, with a finite speed taper.
 export const steeringLimit = speed => {const v=Number.isFinite(speed)?Math.abs(speed):0;return .88/(1+.017*v+.00032*v*v);};
 // The rendered crate and pickup sweep share dimensions; extra reach includes the car body.
