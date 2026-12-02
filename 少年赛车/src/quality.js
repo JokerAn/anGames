@@ -13,7 +13,10 @@ export function deviceBudget(nav={}) {
   const cores=Number(nav.hardwareConcurrency)||0,memory=Number(nav.deviceMemory)||0;
   if((cores>0&&cores<=2)||(memory>0&&memory<=2))return {level:0,ceiling:1};
   if(cores>0&&cores<=4&&memory>0&&memory<=4)return {level:1,ceiling:2};
-  return {level:cores>=8&&memory>=8?2:1,ceiling:3};
+  // 旗舰机默认直接给到精细档；缺少内存提示时仍保守，交给运行时实测升档。
+  if(cores>=8&&memory>=8)return {level:3,ceiling:3};
+  if(cores>=6&&memory>=6)return {level:2,ceiling:3};
+  return {level:1,ceiling:3};
 }
 export function renderRatio(level,width,height,dpr=1) {
   const p=QUALITY_LEVELS[level];
