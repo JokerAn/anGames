@@ -11,6 +11,11 @@ export const QUALITY_LEVELS = [
 ];
 export function deviceBudget(nav={}) {
   const cores=Number(nav.hardwareConcurrency)||0,memory=Number(nav.deviceMemory)||0;
+  // iOS Safari 不提供 deviceMemory，不能因此把 iPhone 判成中端机。
+  const touch=(Number(nav.maxTouchPoints)||0)>0;
+  if(touch&&cores>=6)return {level:2,ceiling:3};
+  if(touch&&cores>=4)return {level:1,ceiling:2};
+  if(touch)return {level:0,ceiling:1};
   if((cores>0&&cores<=2)||(memory>0&&memory<=2))return {level:0,ceiling:1};
   if(cores>0&&cores<=4&&memory>0&&memory<=4)return {level:1,ceiling:2};
   // 旗舰机默认直接给到精细档；缺少内存提示时仍保守，交给运行时实测升档。

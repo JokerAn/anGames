@@ -83,3 +83,13 @@
 
 .rotate-hint{position:absolute;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 84px));transform:translateX(-50%);padding:8px 14px;border:1px solid #b3c0b64a;border-radius:4px;background:#141a20d9;color:#e7d5b8;font-size:11px;letter-spacing:.5px;pointer-events:none;display:none;z-index:6}
 @media (orientation:portrait) and (max-width:900px){.rotate-hint{display:block}}
+
+/* QQ飞车式右手布局：油门/刹车/氮气/漂移各自独立，禁止重叠，支持多指同时按。 */
+.actions{position:relative;display:grid;grid-template-columns:auto auto;grid-template-areas:"nitro drift" "brake throttle";gap:8px 10px;align-items:end;justify-items:end}
+.actions .control{min-width:0}
+.actions .brake-button{grid-area:brake;width:86px;height:86px;font-size:14px}
+.actions .throttle-button{position:static;grid-area:throttle;width:96px;height:96px;min-height:96px;font-size:15px;background:#2f4a3fcf;border-bottom:3px solid #9fd7b0}
+.actions .nitro-button{grid-area:nitro;width:78px;height:62px;font-size:18px}
+.actions .drift-button{grid-area:drift;width:78px;height:62px}
+.actions .item-button{position:absolute;right:0;bottom:calc(100% + 8px);margin:0;width:72px;height:56px}
+@media (max-height:560px) and (orientation:landscape){.actions .brake-button{width:74px;height:74px}.actions .throttle-button{width:84px;height:84px;min-height:84px}.actions .nitro-button,.actions .drift-button{width:68px;height:54px}}
